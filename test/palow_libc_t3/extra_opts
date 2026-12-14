@@ -1,0 +1,1 @@
+-I . -I ../../libc --include ../../libc/pal_libc.h
