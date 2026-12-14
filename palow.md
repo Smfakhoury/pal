@@ -1327,6 +1327,7 @@ part of `make -C pulse`.
 | `Pulse.Lib.C.Palow.Etype` | proved | `ctype`, per-byte effective-type entries, `access_ok`, the store rule, and the union/array/punning theorems |
 | `Pulse.Lib.C.Palow.Aggregate` | proved | two structs (with and without padding), field split/join, flexible array members |
 | `Pulse.Lib.C.Palow.Array` | proved | generic `array_repr`/`array_pts_to`, split/join, per-element focus |
+| `Pulse.Lib.C.Palow.Std` | proved | shared client lemmas: `replace_range`, range lend/restore over `mem_pts_to` and `array_pts_to`, sub-range `memcpy`/`memset`, C-string `cstr`, byte equality modulo provenance `same_init` |
 | `Pulse.Lib.C.Palow.Union` | proved | `union U { uint32_t x; struct T t; }`, member views, the type-punning acceptance test |
 | `Pulse.Lib.C.Palow.Pool` | proved | bump allocator handing out `uint32_t`s from a byte range |
 | `Pulse.Lib.C.Palow.Float` | axiomatized | the injective map from a `float`/`double` to its object representation, and the two conversions between the widths |
