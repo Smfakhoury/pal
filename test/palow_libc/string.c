@@ -36,38 +36,6 @@ int byte_less(_array const unsigned char *a, _array const unsigned char *b, size
   return memcmp(a, b, n) < 0;
 }
 
-/* Bytes-model contracts: PL_LIBC_BYTES selects them for the glibc names
-   project-wide, so here they are exercised on stand-in declarations carrying
-   the same macros (the contract, not the name, is what is being used). */
-PL_MEMCMP_BYTES_CONTRACT(s1, s2, n)
-extern int bytes_memcmp(_plain const void *s1, _plain const void *s2, size_t n);
-
-/* memcmp (bytes): memcached-theirs cache.c compares two owned byte ranges and
-   relies on "same initialised bytes ==> 0" (Helpers_Libc.same_init_bytes). */
-_ghost_arg(pl_bytes ba)
-_ghost_arg(pl_bytes bb)
-_preserves(_inline_pulse(mem_pts_to $(a) 1.0R $(ba) ** mem_pts_to $(b) 0.5R $(bb)))
-_requires(_inline_pulse(pure (Pulse.Lib.C.Palow.Bytes.len $(ba) == FStar.SizeT.v $(n) /\ Pulse.Lib.C.Palow.Bytes.len $(bb) == FStar.SizeT.v $(n))))
-_requires(_inline_pulse(pure (Pl_t1_bytes.same_init_bytes $(ba) $(bb))))
-_ensures(return == 0)
-int same_bytes_cmp(_plain const void *a, _plain const void *b, size_t n)
-{
-  _ghost_stmt(Pl_t1_bytes.same_init_strip $(ba) $(bb));
-  return bytes_memcmp(a, b, n);
-}
-
-/* memcmp (bytes): memcached-arithmetic's equality use, both sides initialised. */
-_ghost_arg(pl_bytes ba)
-_ghost_arg(pl_bytes bb)
-_preserves(_inline_pulse(mem_pts_to $(a) 1.0R $(ba) ** mem_pts_to $(b) 1.0R $(bb)))
-_requires(_inline_pulse(pure (Pulse.Lib.C.Palow.Bytes.len $(ba) == FStar.SizeT.v $(n) /\ Pulse.Lib.C.Palow.Bytes.len $(bb) == FStar.SizeT.v $(n))))
-_requires(_inline_pulse(pure (Pulse.Lib.C.Palow.Bytes.initialized $(ba) /\ Pulse.Lib.C.Palow.Bytes.initialized $(bb))))
-_ensures(_inline_pulse(pure (~(FStar.Int32.v $(return) == 0) <==> (Pulse.Lib.C.Palow.Bytes.strip_prov $(ba) == Pulse.Lib.C.Palow.Bytes.strip_prov $(bb)))))
-int bytes_equal(_plain const void *a, _plain const void *b, size_t n)
-{
-  return bytes_memcmp(a, b, n) == 0;
-}
-
 /* strnlen: bounded field length (e.g. a fixed-width name field that may or may
    not be NUL-terminated); the result is a valid prefix and, when short, ends at
    the terminator. */
@@ -173,7 +141,7 @@ size_t base_off(_array const char *path)
 /* memset: NUL-pad the tail of a fixed-width char field (strncpy-style),
    keeping the head. A nonzero fill cannot be used here: PAL itself translates
    memset calls with a nonzero or non-constant fill, or a sizeof-shaped size,
-   and refuses other shapes (docs/t1.md, memset). */
+   and refuses other shapes. */
 _requires(used <= cap && cap == buf._length)
 _preserves_value(buf._length)
 _ensures(_forall(size_t k, k < used ==> buf[k] == _old(buf[k])))
@@ -191,23 +159,6 @@ void clear_table(_array unsigned char *t, size_t n)
   memset(t, 0, n);
 }
 
-/* Bytes model: stand-in declaration with the bytes macro (see bytes_memcmp). */
-PL_MEMSET_BYTES_CONTRACT(s, c, n)
-extern void *bytes_memset(_plain void *s, int c, size_t n);
-
-/* memset (bytes): memcached-theirs slabs.c zeroes a fresh slab page of len
-   uninitialised bytes, memset(ptr, 0, (size_t)len); the zero-only variant's
-   postcondition `zeroed n` follows with Pl_t1_bytes.filled_zero. */
-_ghost_arg(pl_bytes b)
-_requires(_inline_pulse(mem_pts_to $(page) 1.0R $(b)))
-_requires(_inline_pulse(pure (Pulse.Lib.C.Palow.Bytes.len $(b) == FStar.SizeT.v $(len))))
-_ensures(_inline_pulse(mem_pts_to $(page) 1.0R (Pulse.Lib.C.Palow.Bytes.zeroed (FStar.SizeT.v $(len)))))
-void zero_page(_plain void *page, size_t len)
-{
-  bytes_memset(page, 0, len);
-  _ghost_stmt(Pl_t1_bytes.filled_zero (FStar.SizeT.v $(len)));
-}
-
 /* memcpy: copy a key of nkey characters into an item buffer (memcached
    ITEM_key), keeping what follows it. */
 _requires(nkey <= dst._length && nkey <= key._length)
@@ -219,43 +170,6 @@ void store_key(_array char *dst, _array const char *key, size_t nkey)
   memcpy(dst, key, nkey);
 }
 
-/* Bytes model: stand-in declaration with the bytes macro. */
-PL_MEMCPY_BYTES_CONTRACT(dest, src, n)
-extern void *bytes_memcpy(_plain void *restrict dest, _plain const void *restrict src, size_t n);
-
-/* memcpy (bytes), memcached-theirs whole-object form: n bytes at src (any
-   fraction, any contents, e.g. an item header with pointers) copied over n
-   owned bytes at dst. */
-_ghost_arg(pl_bytes bs)
-_ghost_arg(pl_bytes bd)
-_ghost_arg(pl_perm p)
-_requires(_inline_pulse(mem_pts_to $(src) $(p) $(bs) ** mem_pts_to $(dst) 1.0R $(bd)))
-_requires(_inline_pulse(pure (Pulse.Lib.C.Palow.Bytes.len $(bs) == FStar.SizeT.v $(n) /\ Pulse.Lib.C.Palow.Bytes.len $(bd) == FStar.SizeT.v $(n))))
-_ensures(_inline_pulse(mem_pts_to $(src) $(p) $(bs) ** mem_pts_to $(dst) 1.0R $(bs)))
-void copy_whole(_plain void *dst, _plain const void *src, size_t n)
-{
-  _ghost_stmt(Pl_t1_bytes.prepare_full $(src) $(n));
-  bytes_memcpy(dst, src, n);
-  _ghost_stmt(Pl_t1_bytes.restore_full $(src) $(n));
-}
-
-/* memcpy (bytes), memcached-arithmetic split-source form: the value bytes of
-   an item come from two separately held pieces. */
-_ghost_arg(size_t cut)
-_ghost_arg(pl_perm lp)
-_ghost_arg(pl_perm rp)
-_ghost_arg(pl_bytes l)
-_ghost_arg(pl_bytes r)
-_ghost_arg(pl_bytes bd)
-_requires(_inline_pulse(Pl_t1_bytes.source $(src) $(cut) $(lp) $(rp) $(l) $(r) ** mem_pts_to $(dst) 1.0R $(bd)))
-_requires(_inline_pulse(pure (Pulse.Lib.C.Palow.Bytes.len $(l) + Pulse.Lib.C.Palow.Bytes.len $(r) == FStar.SizeT.v $(n) /\ Pulse.Lib.C.Palow.Bytes.len $(bd) == FStar.SizeT.v $(n))))
-_ensures(_inline_pulse(Pl_t1_bytes.source $(src) $(cut) $(lp) $(rp) $(l) $(r) ** mem_pts_to $(dst) 1.0R (Pulse.Lib.C.Palow.Bytes.append $(l) $(r))))
-_ensures(return == dst)
-void *copy_split(_plain void *dst, _plain const void *src, size_t n)
-{
-  return bytes_memcpy(dst, src, n);
-}
-
 /* memmove between distinct objects (the only aliasing PAL can express with two
    `_array` arguments): copy a value into a staging buffer. */
 _requires(n <= dst._length && n <= src._length)
@@ -264,21 +178,4 @@ _ensures(_forall(size_t k, k < n ==> dst[k] == src[k]))
 void stage(_array unsigned char *dst, _array const unsigned char *src, size_t n)
 {
   memmove(dst, src, n);
-}
-
-/* Bytes model: stand-in declaration with the bytes macro. */
-PL_MEMMOVE_BYTES_CONTRACT(dest, src, n)
-extern void *bytes_memmove(_plain void *dest, _plain const void *src, size_t n);
-
-/* memmove (bytes, overlapping): memcached conn_shrink/try_read_network buffer
-   compaction, memmove(c->rbuf, c->rcurr, c->rbytes) with rcurr = rbuf + off. */
-_ghost_arg(pl_bytes b)
-_requires(_inline_pulse(mem_pts_to $(rbuf) 1.0R $(b)))
-_requires(_inline_pulse(pure (Pl_t1_bytes.move_ok $(rbuf) $(rbuf) $(rcurr) 0sz $(off) $(rbytes) $(b))))
-_ensures(_inline_pulse(mem_pts_to $(rbuf) 1.0R
-  (Pl_t1_bytes.moved $(b) 0 (FStar.SizeT.v $(off)) (FStar.SizeT.v $(rbytes)))))
-void compact(_plain void *rbuf, _plain const void *rcurr, size_t off, size_t rbytes)
-{
-  _ghost_stmt($witness (hide ($(rbuf), 0sz, $(off), reveal $(b))));
-  bytes_memmove(rbuf, rcurr, rbytes);
 }

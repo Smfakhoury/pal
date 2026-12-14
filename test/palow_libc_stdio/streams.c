@@ -1,7 +1,7 @@
 #include <errno.h>
 #include <stdio.h>
 
-/* Clients of the tier 4 stdio contracts. Format strings are parameters:
+/* Clients of the stdio contracts. Format strings are parameters:
    PAL admits string literals with an `assume val`, which the gate rejects. */
 
 /* Format an int into a caller buffer and use the result as a string length

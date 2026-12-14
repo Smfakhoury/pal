@@ -7,8 +7,8 @@
 /* errno is written and read as in C; the function carries the thread's errno
    cell (memcached safe_strtoull: `errno = 0; ... if (errno == ERANGE)`). */
 int errno_roundtrip(void)
-  _requires(PL_ERRNO_LIVE())
-  _ensures(PL_ERRNO_LIVE())
+  _requires(_live(errno))
+  _ensures(_live(errno))
   _ensures(errno == 0 && return == 0)
 {
   errno = ERANGE;
@@ -19,15 +19,15 @@ int errno_roundtrip(void)
 
 /* A callee that may write errno hands the cell back to its caller. */
 void errno_callee(void)
-  _requires(PL_ERRNO_LIVE())
-  _ensures(PL_ERRNO_LIVE())
+  _requires(_live(errno))
+  _ensures(_live(errno))
 {
   errno = EINVAL;
 }
 
 int errno_caller(void)
-  _requires(PL_ERRNO_LIVE())
-  _ensures(PL_ERRNO_LIVE())
+  _requires(_live(errno))
+  _ensures(_live(errno))
   _ensures(errno == 0)
 {
   errno_callee();
@@ -41,14 +41,14 @@ int errno_caller(void)
 size_t skip_space(_array const char *s)
   _requires(_exists(size_t i, i < s._length && s[i] == 0))
   _ensures(return < s._length)
-  _ensures(_forall(size_t k, k < return ==> pl_c_isspace((unsigned char)s[k])))
-  _ensures(!pl_c_isspace((unsigned char)s[return]))
+  _ensures(_forall(size_t k, k < return ==> libc_isspace((unsigned char)s[k])))
+  _ensures(!libc_isspace((unsigned char)s[return]))
 {
   size_t n = 0;
   while (isspace((unsigned char)s[n]))
     _invariant(n < s._length)
     _invariant(_exists(size_t i, n <= i && i < s._length && s[i] == 0))
-    _invariant(_forall(size_t k, k < n ==> pl_c_isspace((unsigned char)s[k])))
+    _invariant(_forall(size_t k, k < n ==> libc_isspace((unsigned char)s[k])))
     n++;
   return n;
 }
@@ -56,7 +56,7 @@ size_t skip_space(_array const char *s)
 /* Every classification is usable on EOF and on any unsigned char value, and
    its result is the C-locale class. */
 int classify(unsigned char ch)
-  _ensures(return == (pl_c_isdigit(ch) ? 1 : 0))
+  _ensures(return == (libc_isdigit(ch) ? 1 : 0))
 {
   int c = ch;
   int eof_alpha = isalpha(-1);
@@ -84,13 +84,13 @@ int case_fold(void)
 unsigned digits_prefix(_array const char *s)
   _requires(_exists(size_t i, i < s._length && s[i] == 0))
   _ensures(return < s._length)
-  _ensures(_forall(size_t k, k < return ==> pl_c_isdigit(s[k])))
+  _ensures(_forall(size_t k, k < return ==> libc_isdigit(s[k])))
 {
   unsigned n = 0;
   while (isdigit((unsigned char)s[n]))
     _invariant(n < s._length)
     _invariant(_exists(size_t i, n <= i && i < s._length && s[i] == 0))
-    _invariant(_forall(size_t k, k < n ==> pl_c_isdigit(s[k])))
+    _invariant(_forall(size_t k, k < n ==> libc_isdigit(s[k])))
     n++;
   return n;
 }
@@ -99,11 +99,11 @@ unsigned digits_prefix(_array const char *s)
    without digits. */
 bool safe_strtoull(_array const char *str, _out unsigned long long *out)
   _requires(_exists(size_t i, i < str._length && str[i] == 0))
-  _requires(PL_ERRNO_LIVE())
-  _ensures(PL_ERRNO_LIVE())
-  _ensures(return ==> *out == pl_strtou_value(PL_STR(str), 10, 18446744073709551615))
-  _ensures(return ==> !pl_strtou_erange(PL_STR(str), 10, 18446744073709551615))
-  _ensures(return ==> pl_strto_end(PL_STR(str), 10) != 0)
+  _requires(_live(errno))
+  _ensures(_live(errno))
+  _ensures(return ==> *out == libc_strtou_value(_inline_pulse((reveal val_str)), 10, 18446744073709551615))
+  _ensures(return ==> !libc_strtou_erange(_inline_pulse((reveal val_str)), 10, 18446744073709551615))
+  _ensures(return ==> libc_strto_end(_inline_pulse((reveal val_str)), 10) != 0)
 {
   char *endptr;
   errno = 0;
@@ -119,10 +119,10 @@ bool safe_strtoull(_array const char *str, _out unsigned long long *out)
 /* memcached safe_strtoll / safe_strtol: signed decimal parse. */
 bool safe_strtoll(_array const char *str, _out long long *out)
   _requires(_exists(size_t i, i < str._length && str[i] == 0))
-  _requires(PL_ERRNO_LIVE())
-  _ensures(PL_ERRNO_LIVE())
-  _ensures(return ==> *out == pl_strtos_value(PL_STR(str), 10, -9223372036854775807 - 1, 9223372036854775807))
-  _ensures(return ==> !pl_strtos_erange(PL_STR(str), 10, -9223372036854775807 - 1, 9223372036854775807))
+  _requires(_live(errno))
+  _ensures(_live(errno))
+  _ensures(return ==> *out == libc_strtos_value(_inline_pulse((reveal val_str)), 10, -9223372036854775807 - 1, 9223372036854775807))
+  _ensures(return ==> !libc_strtos_erange(_inline_pulse((reveal val_str)), 10, -9223372036854775807 - 1, 9223372036854775807))
 {
   char *endptr;
   errno = 0;
@@ -137,8 +137,8 @@ bool safe_strtoll(_array const char *str, _out long long *out)
 
 /* Hex parse (memcached safe_strtoull_hex); a literal string pins the value. */
 unsigned long hex_ff(void)
-  _requires(PL_ERRNO_LIVE())
-  _ensures(PL_ERRNO_LIVE())
+  _requires(_live(errno))
+  _ensures(_live(errno))
   _ensures(return == 255)
 {
   char buf[5] = {'0', 'x', 'f', 'F', 0};
@@ -149,8 +149,8 @@ unsigned long hex_ff(void)
 
 /* atoi on a small literal: the caller discharges the int-range precondition. */
 int atoi_42(void)
-  _requires(PL_ERRNO_LIVE())
-  _ensures(PL_ERRNO_LIVE())
+  _requires(_live(errno))
+  _ensures(_live(errno))
   _ensures(return == -42)
 {
   char buf[5] = {' ', '-', '4', '2', 0};

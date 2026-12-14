@@ -4,7 +4,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-/* Clients of the tier 4 file-descriptor contracts. */
+/* Clients of the file-descriptor contracts. */
 
 /* Read into a prefix of the caller's buffer, use the bytes read, and rely
    on the tail being untouched. */
@@ -94,7 +94,7 @@ long file_size(int fd, struct stat *st)
   return st->st_size;
 }
 
-/* errno (tier 2 model): the failure link turns a -1 into a nonzero error
+/* errno: the failure link turns a -1 into a nonzero error
    number for the caller (memcached-style `return errno` on failure). */
 int close_status(int fd)
   _requires(_live(errno))
