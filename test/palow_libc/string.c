@@ -179,3 +179,27 @@ void stage(_array unsigned char *dst, _array const unsigned char *src, size_t n)
 {
   memmove(dst, src, n);
 }
+
+/* Spec-completeness witnesses: each derives one clause of the standard from
+   the contract on a concrete string. */
+
+/* strlen (C11 7.24.6.3p3): the characters before the terminator, here 2. */
+size_t strlen_ab(void)
+  _ensures(return == 2)
+{
+  char s[4] = {'a', 'b', 0, 'c'};
+  _assert(s[0] == 'a' && s[1] == 'b' && s[2] == 0);
+  return strlen(s);
+}
+
+/* memset / memcpy / memmove (C11 7.24.6.1p3, 7.24.2.1p3, 7.24.2.2p3) return
+   their first argument. */
+int mem_returns(_array unsigned char *d, _array const unsigned char *s, size_t n)
+  _requires(n <= d._length && n <= s._length)
+  _ensures(return == 1)
+{
+  void *a = memset(d, 0, n);
+  void *b = memcpy(d, s, n);
+  void *c = memmove(d, s, n);
+  return a == (void *)d && b == (void *)d && c == (void *)d;
+}

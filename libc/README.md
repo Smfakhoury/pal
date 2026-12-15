@@ -30,8 +30,39 @@ project: by default the objects are arrays of initialised `unsigned char`;
 with `-DPAL_LIBC_BYTES` they are raw bytes (`mem_pts_to`), so they can be of
 any type, hold pointers (copied with provenance) or be uninitialised.
 
-Contracts are no stronger than ISO C / POSIX and cite the clause they come
-from.
+Contracts are no stronger than ISO C / POSIX, except where an assumption
+below says otherwise, and cite the clause they come from.
+
+## Clause provenance (`spec_db.json`)
+
+`spec_db.json` maps every contract line to the standard clause it restates
+(C11 by clause, quoted from N1570; POSIX.1-2017 or POSIX.1-2024 by page and
+section). Each clause also records:
+
+- `basis`:
+  - `standard`: restates the clause;
+  - `caller-restriction`: a stronger precondition, e.g. non-null `endptr`,
+    `size > 0`, `nbyte <= SSIZE_MAX`;
+  - `footprint`: `_live(errno)` only;
+  - `weaker`: states less than the clause;
+  - `platform`: relies on an assumption;
+  - `not-modeled`: no annotation, with a note on what is lost, e.g. the
+    bytes `read` returns or `ENOMEM` from `realloc`.
+- `witnesses`: verified tests that call the function and rely on the
+  clause. Tests such as `strlen_ab`, `strtol_neg`, `strtoul_minus_one`,
+  `strtol_empty` and `atoi_42` pin a concrete result, so a contract that
+  dropped the clause would make them fail.
+
+```
+python3 libc/check_spec_db.py                  # DB <-> headers <-> tests
+python3 libc/check_spec_db.py --texts DIR      # also match each quote
+```
+
+The checker fails if any annotation has no cited clause, a listed annotation
+is not in the header, a clause has neither a witness nor a `not-modeled`
+note, or a witness does not call the function. `--texts` expects plain text
+of N1570 (`c11.txt`) and the POSIX pages (`p_<fn>.txt`, `b_<header>.txt`,
+`p24_<fn>.txt`).
 
 ## Trusted assumptions
 
@@ -41,9 +72,18 @@ from.
   never hands it to another thread. Functions that POSIX allows to modify
   errno take and return the cell without promising it is unchanged
   (`test/palow_libc_errno_bad` checks this).
-- **Platform:** glibc on LP64, "C" locale throughout (no `setlocale` /
-  `uselocale`), `EOF == -1`, and ctype functions called rather than expanded
-  to table lookups (`__NO_CTYPE`).
+- **errno across pure functions (stronger than C11 7.5p3):** str*, mem*,
+  ctype and `__errno_location` do not mention errno, so PAL frames it and a
+  caller may assume it unchanged. C11 lets any library function set errno
+  to nonzero; glibc does not for these. Requiring `_live(errno)` of every
+  `strlen` caller would cost all clients. To drop this assumption, add
+  `_live(errno)` to those contracts.
+- **Platform:** glibc on LP64, "C" locale and ASCII throughout (no
+  `setlocale` / `uselocale`), `EOF == -1`, and ctype functions called rather
+  than expanded to table lookups (`__NO_CTYPE`). The ctype classes are ASCII
+  ranges, and case mapping is +-32.
+- **Pointer provenance:** the `PAL_LIBC_BYTES` `memcpy` copies provenance
+  with the bytes (ISO/IEC TS 6010).
 - **Unchecked caller obligations:**
   - `FILE *` is an opaque handle: that the stream is open is not checked.
   - printf-style varargs are dropped by PAL, so format/argument agreement is

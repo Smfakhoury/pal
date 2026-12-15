@@ -202,7 +202,8 @@ extern int atoi(_array const char *nptr);
      then uninitialised bytes.
    realloc(NULL, n) is malloc(n): ext == 0, old empty. n == 0 is excluded
    (glibc frees and returns NULL; C17 implementation-defined, C23
-   undefined). errno (ENOMEM) is not stated. */
+   undefined). errno is owned and may change: POSIX sets ENOMEM on
+   failure; which value it gets is not stated. */
 _type(libc_alloc_bytes, Pulse.Lib.C.Palow.Bytes.bytes)
 _include_pulse(LibcAlloc,
   open Pulse
@@ -373,6 +374,8 @@ _ghost_arg(size_t old_extent)
 _ghost_arg(libc_alloc_bytes old_storage)
 _requires(_inline_pulse(LibcAlloc.optional_block $(ptr) $(old_extent) $(old_storage)))
 _requires(size > 0)
+_requires(_live(errno))
+_ensures(_live(errno))
 _ensures(_inline_pulse(LibcAlloc.realloc_result $(ptr) $(old_extent) $(old_storage) $(return) $(size)))
 extern void *realloc(_plain void *ptr, size_t size);
 
@@ -382,6 +385,8 @@ _ghost_arg(size_t old_extent)
 _ghost_arg(libc_alloc_bytes old_storage)
 _requires(_inline_pulse(LibcAlloc.optional_block $(ptr) $(old_extent) $(old_storage)))
 _requires(nmemb > 0 && size > 0)
+_requires(_live(errno))
+_ensures(_live(errno))
 _ensures(_inline_pulse(LibcAlloc.reallocarray_result $(ptr) $(old_extent) $(old_storage) $(return) $(nmemb) $(size)))
 extern void *reallocarray(_plain void *ptr, size_t nmemb, size_t size);
 
@@ -390,6 +395,8 @@ extern void *reallocarray(_plain void *ptr, size_t nmemb, size_t size);
    freeable bytes aligned to alignment. */
 _requires(_inline_pulse(pure (LibcAlloc.is_pow2 (SizeT.v $(alignment)))))
 _requires(size > 0)
+_requires(_live(errno))
+_ensures(_live(errno))
 _ensures(_inline_pulse(LibcAlloc.aligned_block $(return) $(alignment) $(size)))
 extern void *aligned_alloc(size_t alignment, size_t size);
 

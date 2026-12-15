@@ -3,12 +3,13 @@
 #include <sys/time.h>
 #include <time.h>
 
-/* POSIX: always returns 0. tz must be NULL (non-NULL is unspecified). */
+/* POSIX.1-2017 (obsolescent; removed in POSIX.1-2024): stores the current
+   time to *tv and always returns 0. tz must be NULL (non-NULL is
+   unspecified). POSIX gives tv_usec no range, so none is promised. */
 _requires(tz == NULL)
 _requires(_live(errno))
 _ensures(_live(errno))
 _ensures(return == 0)
-_ensures(tv->tv_usec >= 0 && tv->tv_usec < 1000000)
 extern int gettimeofday(_out struct timeval *tv, _plain void *tz);
 
 /* 0 (tp written, tv_nsec in [0, 1e9)) or -1 (EINVAL: unsupported clock, tp

@@ -157,3 +157,55 @@ int atoi_42(void)
   _assert(buf[0] == ' ' && buf[1] == '-' && buf[2] == '4' && buf[3] == '2' && buf[4] == 0);
   return atoi(buf);
 }
+
+/* Spec-completeness witnesses. */
+
+/* __errno_location is the address of errno (glibc). */
+int errno_location_is_errno(void)
+  _ensures(return == 1)
+{
+  return __errno_location() == &errno;
+}
+
+/* strtol (C11 7.22.1.4p5, p7): leading space, a sign and the longest digit
+   run; endptr is left after the last digit. */
+long strtol_neg(void)
+  _requires(_live(errno))
+  _ensures(_live(errno))
+  _ensures(return == -17)
+{
+  char buf[6] = {' ', '-', '1', '7', 'x', 0};
+  _assert(buf[0] == ' ' && buf[1] == '-' && buf[2] == '1' && buf[3] == '7' && buf[4] == 'x' && buf[5] == 0);
+  char *end;
+  long v = strtol(buf, &end, 10);
+  _assert(end == &buf[4]);
+  return v;
+}
+
+/* strtoul (C11 7.22.1.4p5): after a minus sign the value is negated in the
+   return type, so "-1" is ULONG_MAX. */
+unsigned long strtoul_minus_one(void)
+  _requires(_live(errno))
+  _ensures(_live(errno))
+  _ensures(return == 18446744073709551615UL)
+{
+  char buf[3] = {'-', '1', 0};
+  _assert(buf[0] == '-' && buf[1] == '1' && buf[2] == 0);
+  char *end;
+  return strtoul(buf, &end, 10);
+}
+
+/* strtol (C11 7.22.1.4p7): no digits, no conversion; endptr is nptr and the
+   value 0 (C11 7.22.1.4p8). errno is not promised: POSIX allows EINVAL. */
+long strtol_empty(void)
+  _requires(_live(errno))
+  _ensures(_live(errno))
+  _ensures(return == 0)
+{
+  char buf[3] = {'+', 'z', 0};
+  _assert(buf[0] == '+' && buf[1] == 'z' && buf[2] == 0);
+  char *end;
+  long v = strtol(buf, &end, 10);
+  _assert(end == &buf[0]);
+  return v;
+}

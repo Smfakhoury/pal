@@ -9,7 +9,7 @@
 /* Read into a prefix of the caller's buffer, use the bytes read, and rely
    on the tail being untouched. */
 long read_last(int fd, _array unsigned char *buf, size_t cap)
-  _requires(cap <= buf._length && cap < buf._length)
+  _requires(cap <= buf._length && cap < buf._length && cap <= SSIZE_MAX)
   _ensures(buf[cap] == _old(buf[cap]))
   _ensures(return >= -1 && return <= 255)
 {
@@ -22,12 +22,12 @@ long read_last(int fd, _array unsigned char *buf, size_t cap)
 /* The classic write-all loop over a shrinking suffix (memcached's
    logger/thread write pattern). */
 int write_all(int fd, _array const char *buf, size_t n)
-  _requires(n <= buf._length)
+  _requires(n <= buf._length && n <= SSIZE_MAX)
   _ensures(return == 0 || return == -1)
 {
   size_t off = 0;
   while (off < n)
-    _invariant(off <= n && n <= buf._length)
+    _invariant(off <= n && n <= buf._length && n <= SSIZE_MAX)
     _invariant(_live(errno))
   {
     ssize_t w = write(fd, buf + off, n - off);
@@ -85,11 +85,11 @@ int to_root(_array const char *root)
   return chdir(root);
 }
 
-/* fstat: on success the size is usable as a non-negative length. */
+/* fstat: a regular file's size is usable as a non-negative length. */
 long file_size(int fd, struct stat *st)
   _ensures(return >= -1)
 {
-  if (fstat(fd, st) != 0)
+  if (fstat(fd, st) != 0 || !S_ISREG(st->st_mode))
     return -1;
   return st->st_size;
 }
@@ -108,7 +108,7 @@ int close_status(int fd)
 
 /* errno is havocked: a caller can reset and re-test it after the call. */
 long write_clear_errno(int fd, _array const char *buf, size_t n)
-  _requires(n <= buf._length)
+  _requires(n <= buf._length && n <= SSIZE_MAX)
   _requires(_live(errno))
   _ensures(_live(errno))
   _ensures(errno == 0)

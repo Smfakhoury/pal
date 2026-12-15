@@ -82,6 +82,8 @@ _ghost_arg(size_t ext)
 _ghost_arg(libc_alloc_bytes st)
 _requires(_inline_pulse(LibcAlloc.optional_block $(p) $(ext) $(st)))
 _requires(n > 0)
+_requires(_live(errno))
+_ensures(_live(errno))
 _ensures(_inline_pulse(LibcAlloc.grown_or_kept $(p) $(ext) $(st) $(return) $(n)))
 void *alloc_realloc_grow(_plain void *p, size_t n)
 {
@@ -103,6 +105,8 @@ _ghost_arg(size_t ext)
 _ghost_arg(libc_alloc_bytes st)
 _requires(_inline_pulse(LibcAlloc.optional_block $(p) $(ext) $(st)))
 _requires(m > 0 && s > 0 && m <= 65536 && s <= 65536)
+_requires(_live(errno))
+_ensures(_live(errno))
 _ensures(_inline_pulse(LibcAlloc.grown_or_kept $(p) $(ext) $(st) $(return) $(m * s)))
 void *alloc_reallocarray_grow(_plain void *p, size_t m, size_t s)
 {
@@ -120,6 +124,8 @@ void *alloc_reallocarray_grow(_plain void *p, size_t m, size_t s)
 
 /* aligned_alloc for an over-aligned (64-byte) buffer: NULL or 256 fresh bytes
    at a multiple of 64, which malloc alone does not promise. */
+_requires(_live(errno))
+_ensures(_live(errno))
 _ensures(_inline_pulse(LibcAlloc.aligned_block $(return) 64sz 256sz))
 void *alloc_aligned64(void)
 {

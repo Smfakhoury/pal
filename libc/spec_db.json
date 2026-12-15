@@ -1,0 +1,3137 @@
+{
+ "about": "Clause provenance for the libc contracts in this folder: every annotation in pal_*.h is listed under the standard clause it restates, and every clause names the tests (witnesses) that use it, or says why it is not modeled. Checked by check_spec_db.py.",
+ "basis": {
+  "standard": "restates the clause",
+  "caller-restriction": "a stronger precondition than the standard (sound, less general)",
+  "footprint": "ownership only: what may be read or written",
+  "weaker": "states less than the clause (sound)",
+  "platform": "relies on an assumption below",
+  "not-modeled": "the clause has no annotation; note says what is lost"
+ },
+ "sources": {
+  "C11": "ISO/IEC 9899:2011, cited by clause; quotes from the public draft N1570 (https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf).",
+  "C17": "ISO/IEC 9899:2018 (adopts DR 460: aligned_alloc size need not be a multiple of alignment).",
+  "POSIX.1-2017": "IEEE Std 1003.1-2017 (https://pubs.opengroup.org/onlinepubs/9699919799/); [ CX ] marks are part of the quoted text.",
+  "POSIX.1-2024": "IEEE Std 1003.1-2024 (https://pubs.opengroup.org/onlinepubs/9799919799/).",
+  "glibc": "GNU C Library behaviour, not a standard; every such clause is also listed under assumptions.",
+  "Linux": "Linux man-pages, not a standard; every such clause is also listed under assumptions."
+ },
+ "assumptions": [
+  {
+   "id": "platform-glibc-lp64",
+   "text": "Linux/glibc on an LP64 target: long and long long are 64 bits, int is 32 bits, EOF == -1, UCHAR_MAX == 255, SSIZE_MAX == 2^63-1."
+  },
+  {
+   "id": "ascii-c-locale",
+   "text": "The program stays in the \"C\" locale and the execution character set is ASCII, so the ctype classes are the ASCII ranges and case mapping is +-32.",
+   "functions": [
+    "isdigit",
+    "isspace",
+    "isalpha",
+    "isalnum",
+    "isxdigit",
+    "isupper",
+    "islower",
+    "isprint",
+    "tolower",
+    "toupper",
+    "strtoul",
+    "strtoull",
+    "strtol",
+    "strtoll",
+    "atoi"
+   ]
+  },
+  {
+   "id": "errno-preserved",
+   "text": "Functions whose contract does not mention errno leave it unchanged (PAL frames it). C11 7.5p3 permits any library function to set errno to nonzero; glibc does not do so for these, and requiring _live(errno) in every strlen caller would cost every client. Stronger than C11/POSIX: overrule by adding _live(errno) to their contracts.",
+   "functions": [
+    "isdigit",
+    "isspace",
+    "isalpha",
+    "isalnum",
+    "isxdigit",
+    "isupper",
+    "islower",
+    "isprint",
+    "tolower",
+    "toupper",
+    "strlen",
+    "strnlen",
+    "strcmp",
+    "strncmp",
+    "strchr",
+    "strrchr",
+    "memchr",
+    "memcmp",
+    "memset",
+    "memcpy",
+    "memmove",
+    "__errno_location"
+   ]
+  },
+  {
+   "id": "glibc-errno-location",
+   "text": "errno is (*__errno_location ()), one cell per thread; contracts model the calling thread's cell as the global __pal_errno.",
+   "functions": [
+    "__errno_location"
+   ]
+  },
+  {
+   "id": "provenance-ts6010",
+   "text": "Byte copies carry pointer provenance (ISO/IEC TS 6010:2025, PNVI-ae-udi); memcmp of bytes compares values without provenance.",
+   "functions": [
+    "memcpy",
+    "memcmp"
+   ]
+  },
+  {
+   "id": "trusted-side-effects",
+   "text": "I/O, signal delivery, atexit handlers and stream flushing touch no memory the caller owns.",
+   "functions": [
+    "exit",
+    "abort",
+    "raise",
+    "fprintf",
+    "fputs",
+    "fwrite",
+    "perror",
+    "fclose"
+   ]
+  },
+  {
+   "id": "linux-msg-trunc",
+   "text": "MSG_TRUNC is the Linux input flag; callers must not pass it to recv.",
+   "functions": [
+    "recv"
+   ]
+  }
+ ],
+ "functions": [
+  {
+   "name": "isalnum",
+   "header": "pal_ctype.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.4p1",
+     "quote": "In all cases the argument is an int, the value of which shall be representable as an unsigned char or shall equal the value of the macro EOF. If the argument has any other value, the behavior is undefined.",
+     "annotations": [
+      "_requires(libc_ctype_arg(c))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:classify"
+     ],
+     "note": "EOF == -1 and UCHAR_MAX == 255: assumption platform-glibc-lp64."
+    },
+    {
+     "source": "C11",
+     "ref": "7.4.1p1",
+     "quote": "The functions in this subclause return nonzero (true) if and only if the value of the argument c conforms to that in the description of the function.",
+     "annotations": [
+      "_ensures((return != 0) == libc_isalnum(c))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:classify"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.4.1.1p2",
+     "quote": "The isalnum function tests for any character for which isalpha or isdigit is true.",
+     "annotations": [],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:classify"
+     ],
+     "note": "The class is libc_isalnum (ASCII codes; assumption ascii-c-locale)."
+    }
+   ]
+  },
+  {
+   "name": "isalpha",
+   "header": "pal_ctype.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.4p1",
+     "quote": "In all cases the argument is an int, the value of which shall be representable as an unsigned char or shall equal the value of the macro EOF. If the argument has any other value, the behavior is undefined.",
+     "annotations": [
+      "_requires(libc_ctype_arg(c))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:classify"
+     ],
+     "note": "EOF == -1 and UCHAR_MAX == 255: assumption platform-glibc-lp64."
+    },
+    {
+     "source": "C11",
+     "ref": "7.4.1p1",
+     "quote": "The functions in this subclause return nonzero (true) if and only if the value of the argument c conforms to that in the description of the function.",
+     "annotations": [
+      "_ensures((return != 0) == libc_isalpha(c))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:classify"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.4.1.2p2",
+     "quote": "In the \"C\" locale, isalpha returns true only for the characters for which isupper or islower is true.",
+     "annotations": [],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:classify"
+     ],
+     "note": "The class is libc_isalpha (ASCII codes; assumption ascii-c-locale)."
+    }
+   ]
+  },
+  {
+   "name": "isdigit",
+   "header": "pal_ctype.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.4p1",
+     "quote": "In all cases the argument is an int, the value of which shall be representable as an unsigned char or shall equal the value of the macro EOF. If the argument has any other value, the behavior is undefined.",
+     "annotations": [
+      "_requires(libc_ctype_arg(c))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:digits_prefix"
+     ],
+     "note": "EOF == -1 and UCHAR_MAX == 255: assumption platform-glibc-lp64."
+    },
+    {
+     "source": "C11",
+     "ref": "7.4.1p1",
+     "quote": "The functions in this subclause return nonzero (true) if and only if the value of the argument c conforms to that in the description of the function.",
+     "annotations": [
+      "_ensures((return != 0) == libc_isdigit(c))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:digits_prefix"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.4.1.5p2",
+     "quote": "The isdigit function tests for any decimal-digit character (as defined in 5.2.1).",
+     "annotations": [],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:digits_prefix"
+     ],
+     "note": "The class is libc_isdigit (ASCII codes; assumption ascii-c-locale)."
+    }
+   ]
+  },
+  {
+   "name": "islower",
+   "header": "pal_ctype.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.4p1",
+     "quote": "In all cases the argument is an int, the value of which shall be representable as an unsigned char or shall equal the value of the macro EOF. If the argument has any other value, the behavior is undefined.",
+     "annotations": [
+      "_requires(libc_ctype_arg(c))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:case_fold"
+     ],
+     "note": "EOF == -1 and UCHAR_MAX == 255: assumption platform-glibc-lp64."
+    },
+    {
+     "source": "C11",
+     "ref": "7.4.1p1",
+     "quote": "The functions in this subclause return nonzero (true) if and only if the value of the argument c conforms to that in the description of the function.",
+     "annotations": [
+      "_ensures((return != 0) == libc_islower(c))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:case_fold"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.4.1.7p2",
+     "quote": "In the \"C\" locale, islower returns true only for the lowercase letters (as defined in 5.2.1).",
+     "annotations": [],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:case_fold"
+     ],
+     "note": "The class is libc_islower (ASCII codes; assumption ascii-c-locale)."
+    }
+   ]
+  },
+  {
+   "name": "isprint",
+   "header": "pal_ctype.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.4p1",
+     "quote": "In all cases the argument is an int, the value of which shall be representable as an unsigned char or shall equal the value of the macro EOF. If the argument has any other value, the behavior is undefined.",
+     "annotations": [
+      "_requires(libc_ctype_arg(c))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:classify"
+     ],
+     "note": "EOF == -1 and UCHAR_MAX == 255: assumption platform-glibc-lp64."
+    },
+    {
+     "source": "C11",
+     "ref": "7.4.1p1",
+     "quote": "The functions in this subclause return nonzero (true) if and only if the value of the argument c conforms to that in the description of the function.",
+     "annotations": [
+      "_ensures((return != 0) == libc_isprint(c))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:classify"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.4.1.8p2",
+     "quote": "The isprint function tests for any printing character including space",
+     "annotations": [],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:classify"
+     ],
+     "note": "The class is libc_isprint (ASCII codes; assumption ascii-c-locale)."
+    },
+    {
+     "source": "C11",
+     "ref": "7.4p3 footnote 199",
+     "quote": "In an implementation that uses the seven-bit US ASCII character set, the printing characters are those whose values lie from 0x20 (space) through 0x7E (tilde)",
+     "annotations": [],
+     "basis": "platform",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:classify"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "isspace",
+   "header": "pal_ctype.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.4p1",
+     "quote": "In all cases the argument is an int, the value of which shall be representable as an unsigned char or shall equal the value of the macro EOF. If the argument has any other value, the behavior is undefined.",
+     "annotations": [
+      "_requires(libc_ctype_arg(c))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:skip_space"
+     ],
+     "note": "EOF == -1 and UCHAR_MAX == 255: assumption platform-glibc-lp64."
+    },
+    {
+     "source": "C11",
+     "ref": "7.4.1p1",
+     "quote": "The functions in this subclause return nonzero (true) if and only if the value of the argument c conforms to that in the description of the function.",
+     "annotations": [
+      "_ensures((return != 0) == libc_isspace(c))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:skip_space"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.4.1.10p2",
+     "quote": "In the \"C\" locale, isspace returns true only for the standard white-space characters.",
+     "annotations": [],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:skip_space"
+     ],
+     "note": "The class is libc_isspace (ASCII codes; assumption ascii-c-locale)."
+    }
+   ]
+  },
+  {
+   "name": "isupper",
+   "header": "pal_ctype.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.4p1",
+     "quote": "In all cases the argument is an int, the value of which shall be representable as an unsigned char or shall equal the value of the macro EOF. If the argument has any other value, the behavior is undefined.",
+     "annotations": [
+      "_requires(libc_ctype_arg(c))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:case_fold"
+     ],
+     "note": "EOF == -1 and UCHAR_MAX == 255: assumption platform-glibc-lp64."
+    },
+    {
+     "source": "C11",
+     "ref": "7.4.1p1",
+     "quote": "The functions in this subclause return nonzero (true) if and only if the value of the argument c conforms to that in the description of the function.",
+     "annotations": [
+      "_ensures((return != 0) == libc_isupper(c))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:case_fold"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.4.1.11p2",
+     "quote": "In the \"C\" locale, isupper returns true only for the uppercase letters (as defined in 5.2.1).",
+     "annotations": [],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:case_fold"
+     ],
+     "note": "The class is libc_isupper (ASCII codes; assumption ascii-c-locale)."
+    }
+   ]
+  },
+  {
+   "name": "isxdigit",
+   "header": "pal_ctype.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.4p1",
+     "quote": "In all cases the argument is an int, the value of which shall be representable as an unsigned char or shall equal the value of the macro EOF. If the argument has any other value, the behavior is undefined.",
+     "annotations": [
+      "_requires(libc_ctype_arg(c))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:classify"
+     ],
+     "note": "EOF == -1 and UCHAR_MAX == 255: assumption platform-glibc-lp64."
+    },
+    {
+     "source": "C11",
+     "ref": "7.4.1p1",
+     "quote": "The functions in this subclause return nonzero (true) if and only if the value of the argument c conforms to that in the description of the function.",
+     "annotations": [
+      "_ensures((return != 0) == libc_isxdigit(c))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:classify"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.4.1.12p2",
+     "quote": "The isxdigit function tests for any hexadecimal-digit character (as defined in 6.4.4.1).",
+     "annotations": [],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:classify"
+     ],
+     "note": "The class is libc_isxdigit (ASCII codes; assumption ascii-c-locale)."
+    }
+   ]
+  },
+  {
+   "name": "tolower",
+   "header": "pal_ctype.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.4p1",
+     "quote": "In all cases the argument is an int, the value of which shall be representable as an unsigned char or shall equal the value of the macro EOF. If the argument has any other value, the behavior is undefined.",
+     "annotations": [
+      "_requires(libc_ctype_arg(c))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:case_fold"
+     ],
+     "note": "EOF == -1 and UCHAR_MAX == 255: assumption platform-glibc-lp64."
+    },
+    {
+     "source": "C11",
+     "ref": "7.4.2.1p3",
+     "quote": "If the argument is a character for which isupper is true and there are one or more corresponding characters, as specified by the current locale, for which islower is true, the tolower function returns one of the corresponding characters",
+     "annotations": [
+      "_ensures(libc_isupper(c) ==> return == c + 32)"
+     ],
+     "basis": "platform",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:case_fold"
+     ],
+     "note": "The corresponding letter is c + 32 in ASCII (assumption ascii-c-locale)."
+    },
+    {
+     "source": "C11",
+     "ref": "7.4.2.1p3",
+     "quote": "otherwise, the argument is returned unchanged.",
+     "annotations": [
+      "_ensures(!libc_isupper(c) ==> return == c)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:case_fold"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "toupper",
+   "header": "pal_ctype.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.4p1",
+     "quote": "In all cases the argument is an int, the value of which shall be representable as an unsigned char or shall equal the value of the macro EOF. If the argument has any other value, the behavior is undefined.",
+     "annotations": [
+      "_requires(libc_ctype_arg(c))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:case_fold"
+     ],
+     "note": "EOF == -1 and UCHAR_MAX == 255: assumption platform-glibc-lp64."
+    },
+    {
+     "source": "C11",
+     "ref": "7.4.2.2p3",
+     "quote": "If the argument is a character for which islower is true and there are one or more corresponding characters, as specified by the current locale, for which isupper is true, the toupper function returns one of the corresponding characters",
+     "annotations": [
+      "_ensures(libc_islower(c) ==> return == c - 32)"
+     ],
+     "basis": "platform",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:case_fold"
+     ],
+     "note": "The corresponding letter is c - 32 in ASCII (assumption ascii-c-locale)."
+    },
+    {
+     "source": "C11",
+     "ref": "7.4.2.2p3",
+     "quote": "otherwise, the argument is returned unchanged.",
+     "annotations": [
+      "_ensures(!libc_islower(c) ==> return == c)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:case_fold"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "__errno_location",
+   "header": "pal_errno.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "glibc",
+     "ref": "errno.h",
+     "annotations": [
+      "_ensures(return == &errno)"
+     ],
+     "basis": "platform",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:errno_location_is_errno"
+     ],
+     "note": "glibc implements errno as (*__errno_location ()); not in C11 or POSIX (assumption glibc-errno-location)."
+    }
+   ]
+  },
+  {
+   "name": "raise",
+   "header": "pal_signal.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc/process.c:raise_status"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "C11",
+     "ref": "7.14.2.1p3",
+     "quote": "The raise function returns zero if successful, nonzero if unsuccessful.",
+     "annotations": [],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/process.c:raise_status",
+      "test/palow_libc/process.c:signal_self"
+     ]
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "raise RETURN VALUE",
+     "quote": "Otherwise, a non-zero value shall be returned [ CX ] and errno shall be set to indicate the error.",
+     "annotations": [
+      "_ensures(return != 0 ==> errno != 0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/process.c:raise_status"
+     ],
+     "note": "errno != 0 because error numbers are positive (C11 7.5p2) and POSIX 2.3 never sets errno to zero."
+    },
+    {
+     "source": "C11",
+     "ref": "7.14.2.1p2",
+     "quote": "The raise function carries out the actions described in 7.14.1.1 for the signal sig.",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "Signal delivery and handler execution are trusted to touch no memory the caller owns."
+    }
+   ]
+  },
+  {
+   "name": "recv",
+   "header": "pal_socket.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "POSIX.1-2017",
+     "ref": "recv ARGUMENTS",
+     "quote": "length Specifies the length in bytes of the buffer pointed to by the buffer argument.",
+     "annotations": [
+      "_requires(len <= buf._length)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/fdio.c:echo_once"
+     ]
+    },
+    {
+     "source": "Linux",
+     "ref": "recv(2) MSG_TRUNC",
+     "annotations": [
+      "_requires((flags & MSG_TRUNC) == 0)"
+     ],
+     "basis": "caller-restriction",
+     "witnesses": [
+      "test/palow_libc/fdio.c:echo_once"
+     ],
+     "note": "Linux MSG_TRUNC as an input flag makes recv return the real datagram length, which may exceed len; POSIX defines MSG_TRUNC only as an output flag."
+    },
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc/fdio.c:echo_once"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "recvfrom RETURN VALUE / DESCRIPTION",
+     "quote": "shall return the length of the message written to the buffer pointed to by the buffer argument.",
+     "annotations": [
+      "_ensures(return == -1 || (return >= 0 && return <= len))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/fdio.c:echo_once"
+     ],
+     "note": "recv is recvfrom without an address; the message written to a buffer of len bytes has at most len bytes."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "recv RETURN VALUE",
+     "quote": "Otherwise, -1 shall be returned and errno set to indicate the error.",
+     "annotations": [
+      "_ensures(return == -1 ==> errno != 0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/fdio.c:echo_once"
+     ]
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "recv ARGUMENTS",
+     "quote": "buffer Points to a buffer where the message should be stored.",
+     "annotations": [
+      "_ensures(buf._length == _old(buf._length))",
+      "_ensures(_forall(size_t k, len <= k && k < buf._length ==> ((unsigned char *)buf)[k] == _old(((unsigned char *)buf)[k])))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/fdio.c:echo_once"
+     ],
+     "note": "Only the first len bytes may be written."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "recv RETURN VALUE",
+     "quote": "Upon successful completion, recv () shall return the length of the message in bytes.",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "The received bytes are unconstrained (the first len bytes of buf become arbitrary values)."
+    }
+   ]
+  },
+  {
+   "name": "send",
+   "header": "pal_socket.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "POSIX.1-2017",
+     "ref": "send ARGUMENTS",
+     "quote": "length Specifies the length of the message in bytes.",
+     "annotations": [
+      "_requires(len <= buf._length)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/fdio.c:echo_once"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc/fdio.c:echo_once"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "send RETURN VALUE",
+     "quote": "Upon successful completion, send () shall return the number of bytes sent. Otherwise, -1 shall be returned and errno set to indicate the error.",
+     "annotations": [
+      "_ensures(return == -1 || (return >= 0 && return <= len))",
+      "_ensures(return == -1 ==> errno != 0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/fdio.c:echo_once"
+     ],
+     "note": "At most the length of the message can be sent."
+    }
+   ]
+  },
+  {
+   "name": "socket",
+   "header": "pal_socket.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc/fdio.c:make_socket"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "socket RETURN VALUE",
+     "quote": "Upon successful completion, socket () shall return a non-negative integer, the socket file descriptor. Otherwise, a value of -1 shall be returned and errno set to indicate the error.",
+     "annotations": [
+      "_ensures(return >= -1)",
+      "_ensures(return == -1 ==> errno != 0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/fdio.c:make_socket"
+     ]
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "socket DESCRIPTION",
+     "quote": "The socket () function shall create an unbound socket in a communications domain",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "File descriptors are plain ints; their allocation state is not modeled."
+    }
+   ]
+  },
+  {
+   "name": "fclose",
+   "header": "pal_stdio.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:first_line"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "fclose RETURN VALUE",
+     "quote": "Upon successful completion, fclose () shall return 0; otherwise, it shall return EOF [ CX ] and set errno to indicate the error.",
+     "annotations": [
+      "_ensures(return == 0 || return == EOF)",
+      "_ensures(return == EOF ==> errno != 0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:first_line"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.21.5.1p2",
+     "quote": "Whether or not the call succeeds, the stream is disassociated from the file",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "FILE * is _plain, so use after fclose is not ruled out."
+    }
+   ]
+  },
+  {
+   "name": "fgets",
+   "header": "pal_stdio.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.21.7.2p2",
+     "quote": "The fgets function reads at most one less than the number of characters specified by n from the stream pointed to by stream into the array pointed to by s.",
+     "annotations": [
+      "_requires(n > 0 && n <= s._length)",
+      "_ensures(s._length == _old(s._length))",
+      "_ensures(_forall(size_t k, n <= k && k < s._length ==> s[k] == _old(s[k])))"
+     ],
+     "basis": "caller-restriction",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:first_line"
+     ],
+     "note": "n > 0 is a caller restriction: C11 does not define n <= 0."
+    },
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:first_line"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "C11",
+     "ref": "7.21.7.2p3",
+     "quote": "The fgets function returns s if successful.",
+     "annotations": [
+      "_ensures(return == NULL || return == s)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:first_line"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.21.7.2p2",
+     "quote": "A null character is written immediately after the last character read into the array.",
+     "annotations": [
+      "_ensures(return != NULL ==> _exists(size_t i, i < n && s[i] == 0))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:first_line"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.21.7.2p3",
+     "quote": "If end-of-file is encountered and no characters have been read into the array, the contents of the array remain unchanged and a null pointer is returned.",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "The first n bytes are arbitrary after any call; read-error contents are indeterminate, modeled as unspecified char values (C11 6.2.6.1p5: character types have no trap representation)."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "fgets RETURN VALUE",
+     "quote": "If a read error occurs, the error indicator for the stream shall be set, fgets () shall return a null pointer, [ CX ] and shall set errno to indicate the error.",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "A null return is either EOF (errno unchanged) or a read error; without the stream indicators the two are not separated."
+    }
+   ]
+  },
+  {
+   "name": "fileno",
+   "header": "pal_stdio.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:first_line"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "fileno RETURN VALUE",
+     "quote": "Upon successful completion, fileno () shall return the integer value of the file descriptor associated with stream . Otherwise, the value -1 shall be returned and errno set to indicate the error.",
+     "annotations": [
+      "_ensures(return >= -1)",
+      "_ensures(return == -1 ==> errno != 0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:first_line"
+     ],
+     "note": "A file descriptor is non-negative."
+    }
+   ]
+  },
+  {
+   "name": "fopen",
+   "header": "pal_stdio.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.21.5.3p2",
+     "quote": "The fopen function opens the file whose name is the string pointed to by filename",
+     "annotations": [
+      "_requires(_exists(size_t i, i < filename._length && filename[i] == 0))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:first_line"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.21.5.3p3",
+     "quote": "The argument mode points to a string.",
+     "annotations": [
+      "_requires(_exists(size_t i, i < mode._length && mode[i] == 0))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:first_line"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:first_line"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "fopen RETURN VALUE",
+     "quote": "Otherwise, a null pointer shall be returned, [ CX ] and errno shall be set to indicate the error.",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "FILE * is _plain; the null/non-null result and errno on failure are not stated."
+    }
+   ]
+  },
+  {
+   "name": "fprintf",
+   "header": "pal_stdio.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.21.6.1p2",
+     "quote": "The fprintf function writes output to the stream pointed to by stream, under control of the string pointed to by format",
+     "annotations": [
+      "_requires(_exists(size_t i, i < format._length && format[i] == 0))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:log_line"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:log_line"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "fprintf RETURN VALUE",
+     "quote": "If an output error was encountered, these functions shall return a negative value [ CX ] and set errno to indicate the error.",
+     "annotations": [
+      "_ensures(return < 0 ==> errno != 0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:log_line"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.21.6.1p14",
+     "quote": "The fprintf function returns the number of characters transmitted",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "The output text and its length are not modeled."
+    }
+   ]
+  },
+  {
+   "name": "fputs",
+   "header": "pal_stdio.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.21.7.4p2",
+     "quote": "The fputs function writes the string pointed to by s to the stream pointed to by stream.",
+     "annotations": [
+      "_requires(_exists(size_t i, i < s._length && s[i] == 0))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:log_line",
+      "test/palow_libc_stdio/streams.c:puts_status"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:puts_status"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "C11",
+     "ref": "7.21.7.4p3",
+     "quote": "The fputs function returns EOF if a write error occurs; otherwise it returns a nonnegative value.",
+     "annotations": [
+      "_ensures(return >= 0 || return == EOF)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:puts_status"
+     ]
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "fputs RETURN VALUE",
+     "quote": "Otherwise, it shall return EOF, set an error indicator for the stream, [ CX ] and set errno to indicate the error.",
+     "annotations": [
+      "_ensures(return == EOF ==> errno != 0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:puts_status"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "fwrite",
+   "header": "pal_stdio.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.21.8.2p2",
+     "quote": "The fwrite function writes, from the array pointed to by ptr, up to nmemb elements whose size is specified by size",
+     "annotations": [
+      "_requires(size * nmemb <= ptr._length)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:write_record"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:write_record"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "C11",
+     "ref": "7.21.8.2p3",
+     "quote": "The fwrite function returns the number of elements successfully written, which will be less than nmemb only if a write error is encountered.",
+     "annotations": [
+      "_ensures(return <= nmemb)"
+     ],
+     "basis": "weaker",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:write_record"
+     ],
+     "note": "\"less than nmemb only if a write error\" is not stated (no stream error state)."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "fwrite RETURN VALUE",
+     "quote": "Otherwise, if a write error occurs, the error indicator for the stream shall be set, [ CX ] and errno shall be set to indicate the error.",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "Short writes do not promise errno != 0: a short count does not by itself identify an error without the stream error indicator."
+    }
+   ]
+  },
+  {
+   "name": "perror",
+   "header": "pal_stdio.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.21.10.4p2",
+     "quote": "first (if s is not a null pointer and the character pointed to by s is not the null character), the string pointed to by s",
+     "annotations": [
+      "_requires(_exists(size_t i, i < s._length && s[i] == 0))"
+     ],
+     "basis": "caller-restriction",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:report"
+     ],
+     "note": "s must be a non-null string (C allows NULL)."
+    },
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:report"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "C11",
+     "ref": "7.21.10.4p2",
+     "quote": "The perror function maps the error number in the integer expression errno to an error message.",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "Output to stderr is not modeled."
+    }
+   ]
+  },
+  {
+   "name": "snprintf",
+   "header": "pal_stdio.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.21.6.5p2",
+     "quote": "output characters beyond the n-1st are discarded rather than being written to the array, and a null character is written at the end of the characters actually written into the array.",
+     "annotations": [
+      "_requires(n <= s._length)",
+      "_ensures(s._length == _old(s._length))",
+      "_ensures(_forall(size_t k, n <= k && k < s._length ==> s[k] == _old(s[k])))",
+      "_ensures(return >= 0 && return < n ==> s[return] == 0)",
+      "_ensures(return >= 0 && n > 0 && return >= n ==> s[n - 1] == 0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:fmt_int",
+      "test/palow_libc_stdio/streams.c:fits",
+      "test/palow_libc_stdio/streams.c:measure"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.21.6.1p2",
+     "quote": "The fprintf function writes output to the stream pointed to by stream, under control of the string pointed to by format",
+     "annotations": [
+      "_requires(_exists(size_t i, i < format._length && format[i] == 0))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:fmt_int"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:fmt_int"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "fprintf RETURN VALUE",
+     "quote": "If an output error was encountered, these functions shall return a negative value [ CX ] and set errno to indicate the error.",
+     "annotations": [
+      "_ensures(return < 0 ==> errno != 0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:fmt_int"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.21.6.5p3",
+     "quote": "The snprintf function returns the number of characters that would have been written had n been sufficiently large, not counting the terminating null character",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "The formatted text and its length are not modeled (format directives are not interpreted); only termination and the frame are."
+    },
+    {
+     "source": "C11",
+     "ref": "7.21.6.5p2",
+     "quote": "If n is zero, nothing is written",
+     "annotations": [],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_stdio/streams.c:measure"
+     ],
+     "note": "Follows from the frame ensures with n == 0."
+    }
+   ]
+  },
+  {
+   "name": "abort",
+   "header": "pal_stdlib.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.22.4.1p3",
+     "quote": "The abort function does not return to its caller.",
+     "annotations": [
+      "_ensures(0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/process.c:must_positive"
+     ],
+     "note": "A SIGABRT handler that does not return (longjmp) is not supported."
+    }
+   ]
+  },
+  {
+   "name": "aligned_alloc",
+   "header": "pal_stdlib.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "6.2.8p4",
+     "quote": "Every valid alignment value shall be a nonnegative integral power of two.",
+     "annotations": [
+      "_requires(_inline_pulse(pure (LibcAlloc.is_pow2 (SizeT.v $(alignment)))))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_alloc/alloc.c:alloc_aligned64"
+     ],
+     "note": "C11 7.22.3.1p2 also needs size to be a multiple of alignment; C17 (DR 460) and POSIX.1-2024 dropped that, so it is not required."
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.3p1",
+     "quote": "If the size of the space requested is zero, the behavior is implementation-defined",
+     "annotations": [
+      "_requires(size > 0)"
+     ],
+     "basis": "caller-restriction",
+     "witnesses": [
+      "test/palow_libc_alloc/alloc.c:alloc_aligned64"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc_alloc/alloc.c:alloc_aligned64"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "POSIX.1-2024",
+     "ref": "aligned_alloc DESCRIPTION",
+     "quote": "The aligned_alloc () function shall allocate unused space for an object whose alignment is specified by alignment , whose size in bytes is specified by size , and whose value is indeterminate.",
+     "annotations": [
+      "_ensures(_inline_pulse(LibcAlloc.aligned_block $(return) $(alignment) $(size)))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_alloc/alloc.c:alloc_aligned64"
+     ],
+     "note": "aligned_block: NULL, or size uninitialised freeable bytes aligned to alignment."
+    },
+    {
+     "source": "POSIX.1-2024",
+     "ref": "aligned_alloc RETURN VALUE",
+     "quote": "Otherwise, it shall return a null pointer [ CX ] and set errno to indicate the error.",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "errno is owned and may change; its value is not stated."
+    }
+   ]
+  },
+  {
+   "name": "atoi",
+   "header": "pal_stdlib.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.22.1.2p2",
+     "quote": "convert the initial portion of the string pointed to by nptr to int",
+     "annotations": [
+      "_requires(_exists(size_t i, i < nptr._length && nptr[i] == 0))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:atoi_42"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1p1",
+     "quote": "If the value of the result cannot be represented, the behavior is undefined.",
+     "annotations": [
+      "_requires(!libc_strtos_erange(_inline_pulse((reveal val_nptr)), 10, -2147483647 - 1, 2147483647))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:atoi_42"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1p1",
+     "quote": "The functions atof, atoi, atol, and atoll need not affect the value of the integer expression errno on an error.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:atoi_42"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.2p2",
+     "quote": "Except for the behavior on error, they are equivalent to atoi: (int)strtol(nptr, (char **)NULL, 10)",
+     "annotations": [
+      "_ensures(return == libc_strtos_value(_inline_pulse((reveal val_nptr)), 10, -2147483647 - 1, 2147483647))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:atoi_42"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "exit",
+   "header": "pal_stdlib.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.22.4.4p6",
+     "quote": "The exit function cannot return to its caller.",
+     "annotations": [
+      "_ensures(0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/process.c:checked"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.4.4p3",
+     "quote": "First, all functions registered by the atexit function are called",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "atexit handlers and stream flushing are trusted to touch no memory the caller owns."
+    }
+   ]
+  },
+  {
+   "name": "realloc",
+   "header": "pal_stdlib.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.22.3.5p3",
+     "quote": "Otherwise, if ptr does not match a pointer earlier returned by a memory management function, or if the space has been deallocated by a call to the free or realloc function, the behavior is undefined.",
+     "annotations": [
+      "_ghost_arg(size_t old_extent)",
+      "_ghost_arg(libc_alloc_bytes old_storage)",
+      "_requires(_inline_pulse(LibcAlloc.optional_block $(ptr) $(old_extent) $(old_storage)))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_alloc/alloc.c:alloc_realloc_grow"
+     ],
+     "note": "optional_block: nothing for NULL (p3: then realloc is malloc), else a whole live freeable block."
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.3p1",
+     "quote": "If the size of the space requested is zero, the behavior is implementation-defined",
+     "annotations": [
+      "_requires(size > 0)"
+     ],
+     "basis": "caller-restriction",
+     "witnesses": [
+      "test/palow_libc_alloc/alloc.c:alloc_realloc_grow"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc_alloc/alloc.c:alloc_realloc_grow"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.3.5p2",
+     "quote": "The realloc function deallocates the old object pointed to by ptr and returns a pointer to a new object that has the size specified by size. The contents of the new object shall be the same as that of the old object prior to deallocation, up to the lesser of the new and old sizes.",
+     "annotations": [
+      "_ensures(_inline_pulse(LibcAlloc.realloc_result $(ptr) $(old_extent) $(old_storage) $(return) $(size)))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_alloc/alloc.c:alloc_realloc_grow"
+     ],
+     "note": "realloc_result: NULL with the old block returned (p3), or a fresh max_align-aligned freeable block of size bytes holding the first min(old, size) old bytes then uninitialised bytes (p2, 7.22.3p1)."
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.3.5p3",
+     "quote": "If memory for the new object cannot be allocated, the old object is not deallocated and its value is unchanged.",
+     "annotations": [],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_alloc/alloc.c:alloc_realloc_grow"
+     ]
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "realloc RETURN VALUE",
+     "quote": "If there is not enough available memory, realloc () shall return a null pointer [ CX ] and set errno to [ENOMEM].",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "errno is owned and may change; the value ENOMEM is not stated."
+    }
+   ]
+  },
+  {
+   "name": "reallocarray",
+   "header": "pal_stdlib.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "POSIX.1-2024",
+     "ref": "reallocarray DESCRIPTION",
+     "quote": "The reallocarray () function shall be equivalent to the call realloc( ptr , nelem * elsize ) except that overflow in the multiplication shall be an error.",
+     "annotations": [
+      "_ghost_arg(size_t old_extent)",
+      "_ghost_arg(libc_alloc_bytes old_storage)",
+      "_requires(_inline_pulse(LibcAlloc.optional_block $(ptr) $(old_extent) $(old_storage)))",
+      "_ensures(_inline_pulse(LibcAlloc.reallocarray_result $(ptr) $(old_extent) $(old_storage) $(return) $(nmemb) $(size)))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_alloc/alloc.c:alloc_reallocarray_grow"
+     ],
+     "note": "reallocarray_result: NULL and the old block when nmemb * size >= 2^64, else realloc_result for the product."
+    },
+    {
+     "source": "POSIX.1-2024",
+     "ref": "reallocarray RETURN VALUE",
+     "quote": "or either nelem or elsize is 0",
+     "annotations": [
+      "_requires(nmemb > 0 && size > 0)"
+     ],
+     "basis": "caller-restriction",
+     "witnesses": [
+      "test/palow_libc_alloc/alloc.c:alloc_reallocarray_grow"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc_alloc/alloc.c:alloc_reallocarray_grow"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "POSIX.1-2024",
+     "ref": "reallocarray ERRORS",
+     "quote": "The reallocarray () function shall fail if: [ENOMEM] The calculation nelem * elsize would overflow.",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "errno is owned and may change; the value ENOMEM is not stated."
+    }
+   ]
+  },
+  {
+   "name": "strtol",
+   "header": "pal_stdlib.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p2",
+     "quote": "a final string of one or more unrecognized characters, including the terminating null character of the input string.",
+     "annotations": [
+      "_requires(_exists(size_t i, i < nptr._length && nptr[i] == 0))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:strtol_neg",
+      "test/palow_libc_parse/parse.c:strtol_empty"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p3",
+     "quote": "If the value of base is zero, the expected form of the subject sequence is that of an integer constant",
+     "annotations": [
+      "_requires(libc_strto_base_ok(base))"
+     ],
+     "basis": "caller-restriction",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:strtol_neg",
+      "test/palow_libc_parse/parse.c:strtol_empty"
+     ],
+     "note": "Bases 0 and 2..36 are the ones C11 defines; POSIX EINVAL for other bases is not offered."
+    },
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:strtol_neg",
+      "test/palow_libc_parse/parse.c:strtol_empty"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p5",
+     "quote": "A pointer to the final string is stored in the object pointed to by endptr, provided that endptr is not a null pointer.",
+     "annotations": [
+      "_ensures(_exists(size_t k, k < nptr._length && *endptr == nptr + k && _forall(size_t j, j < k ==> nptr[j] != 0) && (libc_strto_spec_base(base) ==> k == libc_strto_end(_inline_pulse((reveal val_nptr)), base))))"
+     ],
+     "basis": "caller-restriction",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:strtol_neg",
+      "test/palow_libc_parse/parse.c:strtol_empty"
+     ],
+     "note": "endptr must be non-null (PAL cannot name *p of a _nullable parameter). The end offset is given exactly only for bases 3..36."
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p7",
+     "quote": "If the subject sequence is empty or does not have the expected form, no conversion is performed; the value of nptr is stored in the object pointed to by endptr",
+     "annotations": [],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:strtol_empty"
+     ],
+     "note": "end_off returns 0 when the digit run is empty."
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p5",
+     "quote": "If the subject sequence begins with a minus sign, the value resulting from the conversion is negated (in the return type).",
+     "annotations": [
+      "_ensures(libc_strto_spec_base(base) ==> return == libc_strtos_value(_inline_pulse((reveal val_nptr)), base, -9223372036854775807 - 1, 9223372036854775807))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:strtol_neg",
+      "test/palow_libc_parse/parse.c:strtol_empty"
+     ],
+     "note": "LibcStrto models p2-p5/p8 for bases 3..36; bases 0 and 2 are footprint only (C23 adds a 0b prefix)."
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p8",
+     "quote": "If the correct value is outside the range of representable values, LONG_MIN, LONG_MAX, LLONG_MIN, LLONG_MAX, ULONG_MAX, or ULLONG_MAX is returned (according to the return type and sign of the value, if any), and the value of the macro ERANGE is stored in errno.",
+     "annotations": [
+      "_ensures(libc_strto_spec_base(base) && libc_strtos_erange(_inline_pulse((reveal val_nptr)), base, -9223372036854775807 - 1, 9223372036854775807) ==> errno == ERANGE)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:strtol_neg",
+      "test/palow_libc_parse/parse.c:strtol_empty"
+     ]
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "strtol/strtoul DESCRIPTION",
+     "quote": "These functions shall not change the setting of errno if successful.",
+     "annotations": [
+      "_ensures(libc_strto_spec_base(base) && !libc_strtos_erange(_inline_pulse((reveal val_nptr)), base, -9223372036854775807 - 1, 9223372036854775807) && libc_strto_end(_inline_pulse((reveal val_nptr)), base) != 0 ==> errno == _old(errno))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:strtol_neg",
+      "test/palow_libc_parse/parse.c:strtol_empty"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p3",
+     "quote": "If the value of base is zero, the expected form of the subject sequence is that of an integer constant as described in 6.4.4.1",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "The value for base 0 (octal/hex/decimal by prefix) and base 2 is not stated; only the footprint is."
+    }
+   ]
+  },
+  {
+   "name": "strtoll",
+   "header": "pal_stdlib.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p2",
+     "quote": "a final string of one or more unrecognized characters, including the terminating null character of the input string.",
+     "annotations": [
+      "_requires(_exists(size_t i, i < nptr._length && nptr[i] == 0))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:safe_strtoll"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p3",
+     "quote": "If the value of base is zero, the expected form of the subject sequence is that of an integer constant",
+     "annotations": [
+      "_requires(libc_strto_base_ok(base))"
+     ],
+     "basis": "caller-restriction",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:safe_strtoll"
+     ],
+     "note": "Bases 0 and 2..36 are the ones C11 defines; POSIX EINVAL for other bases is not offered."
+    },
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:safe_strtoll"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p5",
+     "quote": "A pointer to the final string is stored in the object pointed to by endptr, provided that endptr is not a null pointer.",
+     "annotations": [
+      "_ensures(_exists(size_t k, k < nptr._length && *endptr == nptr + k && _forall(size_t j, j < k ==> nptr[j] != 0) && (libc_strto_spec_base(base) ==> k == libc_strto_end(_inline_pulse((reveal val_nptr)), base))))"
+     ],
+     "basis": "caller-restriction",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:safe_strtoll"
+     ],
+     "note": "endptr must be non-null (PAL cannot name *p of a _nullable parameter). The end offset is given exactly only for bases 3..36."
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p7",
+     "quote": "If the subject sequence is empty or does not have the expected form, no conversion is performed; the value of nptr is stored in the object pointed to by endptr",
+     "annotations": [],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:safe_strtoll"
+     ],
+     "note": "end_off returns 0 when the digit run is empty."
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p5",
+     "quote": "If the subject sequence begins with a minus sign, the value resulting from the conversion is negated (in the return type).",
+     "annotations": [
+      "_ensures(libc_strto_spec_base(base) ==> return == libc_strtos_value(_inline_pulse((reveal val_nptr)), base, -9223372036854775807 - 1, 9223372036854775807))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:safe_strtoll"
+     ],
+     "note": "LibcStrto models p2-p5/p8 for bases 3..36; bases 0 and 2 are footprint only (C23 adds a 0b prefix)."
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p8",
+     "quote": "If the correct value is outside the range of representable values, LONG_MIN, LONG_MAX, LLONG_MIN, LLONG_MAX, ULONG_MAX, or ULLONG_MAX is returned (according to the return type and sign of the value, if any), and the value of the macro ERANGE is stored in errno.",
+     "annotations": [
+      "_ensures(libc_strto_spec_base(base) && libc_strtos_erange(_inline_pulse((reveal val_nptr)), base, -9223372036854775807 - 1, 9223372036854775807) ==> errno == ERANGE)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:safe_strtoll"
+     ]
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "strtol/strtoul DESCRIPTION",
+     "quote": "These functions shall not change the setting of errno if successful.",
+     "annotations": [
+      "_ensures(libc_strto_spec_base(base) && !libc_strtos_erange(_inline_pulse((reveal val_nptr)), base, -9223372036854775807 - 1, 9223372036854775807) && libc_strto_end(_inline_pulse((reveal val_nptr)), base) != 0 ==> errno == _old(errno))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:safe_strtoll"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p3",
+     "quote": "If the value of base is zero, the expected form of the subject sequence is that of an integer constant as described in 6.4.4.1",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "The value for base 0 (octal/hex/decimal by prefix) and base 2 is not stated; only the footprint is."
+    }
+   ]
+  },
+  {
+   "name": "strtoul",
+   "header": "pal_stdlib.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p2",
+     "quote": "a final string of one or more unrecognized characters, including the terminating null character of the input string.",
+     "annotations": [
+      "_requires(_exists(size_t i, i < nptr._length && nptr[i] == 0))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:hex_ff",
+      "test/palow_libc_parse/parse.c:strtoul_minus_one"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p3",
+     "quote": "If the value of base is zero, the expected form of the subject sequence is that of an integer constant",
+     "annotations": [
+      "_requires(libc_strto_base_ok(base))"
+     ],
+     "basis": "caller-restriction",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:hex_ff",
+      "test/palow_libc_parse/parse.c:strtoul_minus_one"
+     ],
+     "note": "Bases 0 and 2..36 are the ones C11 defines; POSIX EINVAL for other bases is not offered."
+    },
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:hex_ff",
+      "test/palow_libc_parse/parse.c:strtoul_minus_one"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p5",
+     "quote": "A pointer to the final string is stored in the object pointed to by endptr, provided that endptr is not a null pointer.",
+     "annotations": [
+      "_ensures(_exists(size_t k, k < nptr._length && *endptr == nptr + k && _forall(size_t j, j < k ==> nptr[j] != 0) && (libc_strto_spec_base(base) ==> k == libc_strto_end(_inline_pulse((reveal val_nptr)), base))))"
+     ],
+     "basis": "caller-restriction",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:hex_ff",
+      "test/palow_libc_parse/parse.c:strtoul_minus_one"
+     ],
+     "note": "endptr must be non-null (PAL cannot name *p of a _nullable parameter). The end offset is given exactly only for bases 3..36."
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p7",
+     "quote": "If the subject sequence is empty or does not have the expected form, no conversion is performed; the value of nptr is stored in the object pointed to by endptr",
+     "annotations": [],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:hex_ff",
+      "test/palow_libc_parse/parse.c:strtoul_minus_one"
+     ],
+     "note": "end_off returns 0 when the digit run is empty."
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p5",
+     "quote": "If the subject sequence begins with a minus sign, the value resulting from the conversion is negated (in the return type).",
+     "annotations": [
+      "_ensures(libc_strto_spec_base(base) ==> return == libc_strtou_value(_inline_pulse((reveal val_nptr)), base, 18446744073709551615))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:hex_ff",
+      "test/palow_libc_parse/parse.c:strtoul_minus_one"
+     ],
+     "note": "LibcStrto models p2-p5/p8 for bases 3..36; bases 0 and 2 are footprint only (C23 adds a 0b prefix)."
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p8",
+     "quote": "If the correct value is outside the range of representable values, LONG_MIN, LONG_MAX, LLONG_MIN, LLONG_MAX, ULONG_MAX, or ULLONG_MAX is returned (according to the return type and sign of the value, if any), and the value of the macro ERANGE is stored in errno.",
+     "annotations": [
+      "_ensures(libc_strto_spec_base(base) && libc_strtou_erange(_inline_pulse((reveal val_nptr)), base, 18446744073709551615) ==> errno == ERANGE)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:hex_ff",
+      "test/palow_libc_parse/parse.c:strtoul_minus_one"
+     ]
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "strtol/strtoul DESCRIPTION",
+     "quote": "These functions shall not change the setting of errno if successful.",
+     "annotations": [
+      "_ensures(libc_strto_spec_base(base) && !libc_strtou_erange(_inline_pulse((reveal val_nptr)), base, 18446744073709551615) && libc_strto_end(_inline_pulse((reveal val_nptr)), base) != 0 ==> errno == _old(errno))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:hex_ff",
+      "test/palow_libc_parse/parse.c:strtoul_minus_one"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p3",
+     "quote": "If the value of base is zero, the expected form of the subject sequence is that of an integer constant as described in 6.4.4.1",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "The value for base 0 (octal/hex/decimal by prefix) and base 2 is not stated; only the footprint is."
+    }
+   ]
+  },
+  {
+   "name": "strtoull",
+   "header": "pal_stdlib.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p2",
+     "quote": "a final string of one or more unrecognized characters, including the terminating null character of the input string.",
+     "annotations": [
+      "_requires(_exists(size_t i, i < nptr._length && nptr[i] == 0))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:safe_strtoull"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p3",
+     "quote": "If the value of base is zero, the expected form of the subject sequence is that of an integer constant",
+     "annotations": [
+      "_requires(libc_strto_base_ok(base))"
+     ],
+     "basis": "caller-restriction",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:safe_strtoull"
+     ],
+     "note": "Bases 0 and 2..36 are the ones C11 defines; POSIX EINVAL for other bases is not offered."
+    },
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:safe_strtoull"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p5",
+     "quote": "A pointer to the final string is stored in the object pointed to by endptr, provided that endptr is not a null pointer.",
+     "annotations": [
+      "_ensures(_exists(size_t k, k < nptr._length && *endptr == nptr + k && _forall(size_t j, j < k ==> nptr[j] != 0) && (libc_strto_spec_base(base) ==> k == libc_strto_end(_inline_pulse((reveal val_nptr)), base))))"
+     ],
+     "basis": "caller-restriction",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:safe_strtoull"
+     ],
+     "note": "endptr must be non-null (PAL cannot name *p of a _nullable parameter). The end offset is given exactly only for bases 3..36."
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p7",
+     "quote": "If the subject sequence is empty or does not have the expected form, no conversion is performed; the value of nptr is stored in the object pointed to by endptr",
+     "annotations": [],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:safe_strtoull"
+     ],
+     "note": "end_off returns 0 when the digit run is empty."
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p5",
+     "quote": "If the subject sequence begins with a minus sign, the value resulting from the conversion is negated (in the return type).",
+     "annotations": [
+      "_ensures(libc_strto_spec_base(base) ==> return == libc_strtou_value(_inline_pulse((reveal val_nptr)), base, 18446744073709551615))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:safe_strtoull"
+     ],
+     "note": "LibcStrto models p2-p5/p8 for bases 3..36; bases 0 and 2 are footprint only (C23 adds a 0b prefix)."
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p8",
+     "quote": "If the correct value is outside the range of representable values, LONG_MIN, LONG_MAX, LLONG_MIN, LLONG_MAX, ULONG_MAX, or ULLONG_MAX is returned (according to the return type and sign of the value, if any), and the value of the macro ERANGE is stored in errno.",
+     "annotations": [
+      "_ensures(libc_strto_spec_base(base) && libc_strtou_erange(_inline_pulse((reveal val_nptr)), base, 18446744073709551615) ==> errno == ERANGE)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:safe_strtoull"
+     ]
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "strtol/strtoul DESCRIPTION",
+     "quote": "These functions shall not change the setting of errno if successful.",
+     "annotations": [
+      "_ensures(libc_strto_spec_base(base) && !libc_strtou_erange(_inline_pulse((reveal val_nptr)), base, 18446744073709551615) && libc_strto_end(_inline_pulse((reveal val_nptr)), base) != 0 ==> errno == _old(errno))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_parse/parse.c:safe_strtoull"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.22.1.4p3",
+     "quote": "If the value of base is zero, the expected form of the subject sequence is that of an integer constant as described in 6.4.4.1",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "The value for base 0 (octal/hex/decimal by prefix) and base 2 is not stated; only the footprint is."
+    }
+   ]
+  },
+  {
+   "name": "memchr",
+   "header": "pal_string.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.24.5.1p2",
+     "quote": "The implementation shall behave as if it reads the characters sequentially and stops as soon as a matching character is found.",
+     "annotations": [
+      "_requires(n <= s._length)"
+     ],
+     "basis": "caller-restriction",
+     "witnesses": [
+      "test/palow_libc/string.c:line_len"
+     ],
+     "note": "C11 lets n exceed the object when a match stops the read early; the contract requires all n bytes."
+    },
+    {
+     "source": "C11",
+     "ref": "7.24.5.1p2",
+     "quote": "The memchr function locates the first occurrence of c (converted to an unsigned char) in the initial n characters (each interpreted as unsigned char) of the object pointed to by s.",
+     "annotations": [
+      "_ensures(return != 0 ==> _exists(size_t i, i < n && return == (void *)((const unsigned char *)s + i) && ((const unsigned char *)s)[i] == (unsigned char)c && _forall(size_t k, k < i ==> ((const unsigned char *)s)[k] != (unsigned char)c)))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:line_len"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.24.5.1p3",
+     "quote": "The memchr function returns a pointer to the located character, or a null pointer if the character does not occur in the object.",
+     "annotations": [
+      "_ensures(return == 0 ==> _forall(size_t k, k < n ==> ((const unsigned char *)s)[k] != (unsigned char)c))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:line_len"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "memcmp",
+   "header": "pal_string.h",
+   "variant": "PAL_LIBC_BYTES",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.24.4.1p2",
+     "quote": "The memcmp function compares the first n characters of the object pointed to by s1 to the first n characters of the object pointed to by s2.",
+     "annotations": [
+      "_ghost_arg(libc_bytes b1)",
+      "_ghost_arg(libc_bytes b2)",
+      "_ghost_arg(libc_perm p1)",
+      "_ghost_arg(libc_perm p2)",
+      "_preserves(_inline_pulse(mem_pts_to $(s1) $(p1) $(b1) ** mem_pts_to $(s2) $(p2) $(b2)))",
+      "_requires(_inline_pulse(pure (Pulse.Lib.C.Palow.Bytes.len $(b1) == FStar.SizeT.v $(n) /\\ Pulse.Lib.C.Palow.Bytes.len $(b2) == FStar.SizeT.v $(n))))",
+      "_ensures(_inline_pulse(pure (Pulse.Lib.C.Palow.Bytes.initialized $(b1) /\\ Pulse.Lib.C.Palow.Bytes.initialized $(b2) ==> ((FStar.Int32.v $(return) == 0) <==> (Pulse.Lib.C.Palow.Bytes.strip_prov $(b1) == Pulse.Lib.C.Palow.Bytes.strip_prov $(b2))))))"
+     ],
+     "basis": "weaker",
+     "witnesses": [
+      "test/palow_libc_bytes/bytes.c:same_bytes_cmp",
+      "test/palow_libc_bytes/bytes.c:bytes_equal"
+     ],
+     "note": "Bytes view: equality only, and only when both sides are initialised; the sign and uninitialised bytes are not stated. Equality ignores provenance (strip_prov)."
+    }
+   ]
+  },
+  {
+   "name": "memcmp",
+   "header": "pal_string.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.24.4.1p2",
+     "quote": "The memcmp function compares the first n characters of the object pointed to by s1 to the first n characters of the object pointed to by s2.",
+     "annotations": [
+      "_requires(n <= s1._length && n <= s2._length)",
+      "_ensures((return == 0) == _forall(size_t k, k < n ==> ((const unsigned char *)s1)[k] == ((const unsigned char *)s2)[k]))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:key_matches"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.24.4p1",
+     "quote": "The sign of a nonzero value returned by the comparison functions memcmp, strcmp, and strncmp is determined by the sign of the difference between the values of the first pair of characters (both interpreted as unsigned char) that differ in the objects being compared.",
+     "annotations": [
+      "_ensures(return != 0 ==> _exists(size_t i, i < n && _forall(size_t k, k < i ==> ((const unsigned char *)s1)[k] == ((const unsigned char *)s2)[k]) && ((const unsigned char *)s1)[i] != ((const unsigned char *)s2)[i] && (((const unsigned char *)s1)[i] < ((const unsigned char *)s2)[i] ==> return < 0) && (((const unsigned char *)s1)[i] > ((const unsigned char *)s2)[i] ==> return > 0)))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:byte_less"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "memcpy",
+   "header": "pal_string.h",
+   "variant": "PAL_LIBC_BYTES",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.24.2.1p2",
+     "quote": "The memcpy function copies n characters from the object pointed to by s2 into the object pointed to by s1.",
+     "annotations": [
+      "_ghost_arg(size_t cut)",
+      "_ghost_arg(libc_perm left_perm)",
+      "_ghost_arg(libc_perm right_perm)",
+      "_ghost_arg(libc_bytes left)",
+      "_ghost_arg(libc_bytes right)",
+      "_ghost_arg(libc_bytes bd)",
+      "_requires(_inline_pulse(LibcMem.source $(src) $(cut) $(left_perm) $(right_perm) $(left) $(right) ** mem_pts_to $(dest) 1.0R $(bd)))",
+      "_requires(_inline_pulse(pure (Pulse.Lib.C.Palow.Bytes.len $(left) + Pulse.Lib.C.Palow.Bytes.len $(right) == FStar.SizeT.v $(n) /\\ Pulse.Lib.C.Palow.Bytes.len $(bd) == FStar.SizeT.v $(n))))",
+      "_ensures(_inline_pulse(LibcMem.source $(src) $(cut) $(left_perm) $(right_perm) $(left) $(right) ** mem_pts_to $(dest) 1.0R (Pulse.Lib.C.Palow.Bytes.append $(left) $(right))))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_bytes/bytes.c:copy_whole",
+      "test/palow_libc_bytes/bytes.c:copy_split"
+     ],
+     "note": "Copies bytes with their provenance (assumption provenance-ts6010); the source may be split in two permission-separated halves."
+    },
+    {
+     "source": "C11",
+     "ref": "7.24.2.1p3",
+     "quote": "The memcpy function returns the value of s1.",
+     "annotations": [
+      "_ensures(return == dest)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_bytes/bytes.c:copy_split"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "memcpy",
+   "header": "pal_string.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.24.2.1p2",
+     "quote": "The memcpy function copies n characters from the object pointed to by s2 into the object pointed to by s1.",
+     "annotations": [
+      "_requires(n <= dest._length && n <= src._length)",
+      "_ensures(dest._length == _old(dest._length))",
+      "_ensures(_forall(size_t k, k < n ==> ((unsigned char *)dest)[k] == ((const unsigned char *)src)[k]))",
+      "_ensures(_forall(size_t k, n <= k && k < dest._length ==> ((unsigned char *)dest)[k] == _old(((unsigned char *)dest)[k])))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:store_key"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.24.2.1p2",
+     "quote": "If copying takes place between objects that overlap, the behavior is undefined.",
+     "annotations": [],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:store_key"
+     ],
+     "note": "dest and src are distinct _array parameters, so PAL ownership rules out overlap."
+    },
+    {
+     "source": "C11",
+     "ref": "7.24.2.1p3",
+     "quote": "The memcpy function returns the value of s1.",
+     "annotations": [
+      "_ensures(return == dest)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:mem_returns"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "memmove",
+   "header": "pal_string.h",
+   "variant": "PAL_LIBC_BYTES",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.24.2.2p2",
+     "quote": "Copying takes place as if the n characters from the object pointed to by s2 are first copied into a temporary array of n characters that does not overlap the objects pointed to by s1 and s2, and then the n characters from the temporary array are copied into the object pointed to by s1.",
+     "annotations": [
+      "_ghost_arg(libc_ptr base)",
+      "_ghost_arg(size_t doff)",
+      "_ghost_arg(size_t soff)",
+      "_ghost_arg(libc_bytes b)",
+      "_requires(_inline_pulse(mem_pts_to $(base) 1.0R $(b)))",
+      "_requires(_inline_pulse(pure (LibcMem.move_ok $(base) $(dest) $(src) $(doff) $(soff) $(n) $(b))))",
+      "_ensures(_inline_pulse(mem_pts_to $(base) 1.0R (LibcMem.moved $(b) (FStar.SizeT.v $(doff)) (FStar.SizeT.v $(soff)) (FStar.SizeT.v $(n)))))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_bytes/bytes.c:compact"
+     ],
+     "note": "One object base; dest and src at offsets doff and soff, possibly overlapping."
+    },
+    {
+     "source": "C11",
+     "ref": "7.24.2.2p3",
+     "quote": "The memmove function returns the value of s1.",
+     "annotations": [
+      "_ensures(return == dest)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_bytes/bytes.c:compact"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "memmove",
+   "header": "pal_string.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.24.2.2p2",
+     "quote": "Copying takes place as if the n characters from the object pointed to by s2 are first copied into a temporary array of n characters that does not overlap the objects pointed to by s1 and s2, and then the n characters from the temporary array are copied into the object pointed to by s1.",
+     "annotations": [
+      "_requires(n <= dest._length && n <= src._length)",
+      "_ensures(dest._length == _old(dest._length))",
+      "_ensures(_forall(size_t k, k < n ==> ((unsigned char *)dest)[k] == ((const unsigned char *)src)[k]))",
+      "_ensures(_forall(size_t k, n <= k && k < dest._length ==> ((unsigned char *)dest)[k] == _old(((unsigned char *)dest)[k])))"
+     ],
+     "basis": "weaker",
+     "witnesses": [
+      "test/palow_libc/string.c:stage"
+     ],
+     "note": "Array view: dest and src are distinct parameters, so overlapping moves need the PAL_LIBC_BYTES variant."
+    },
+    {
+     "source": "C11",
+     "ref": "7.24.2.2p3",
+     "quote": "The memmove function returns the value of s1.",
+     "annotations": [
+      "_ensures(return == dest)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:mem_returns"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "memset",
+   "header": "pal_string.h",
+   "variant": "PAL_LIBC_BYTES",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.24.6.1p2",
+     "quote": "The memset function copies the value of c (converted to an unsigned char) into each of the first n characters of the object pointed to by s.",
+     "annotations": [
+      "_ghost_arg(libc_bytes b)",
+      "_requires(_inline_pulse(mem_pts_to $(s) 1.0R $(b)))",
+      "_requires(_inline_pulse(pure (Pulse.Lib.C.Palow.Bytes.len $(b) == FStar.SizeT.v $(n))))",
+      "_ensures(_inline_pulse(mem_pts_to $(s) 1.0R (Pulse.Lib.C.Palow.Bytes.filled (FStar.SizeT.v $(n)) (FStar.Int.Cast.int32_to_uint8 $(c)))))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_bytes/bytes.c:zero_page"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.24.6.1p3",
+     "quote": "The memset function returns the value of s.",
+     "annotations": [
+      "_ensures(return == s)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc_bytes/bytes.c:zero_page"
+     ],
+     "note": "zero_page does not use the result; the default variant is witnessed by mem_returns."
+    }
+   ]
+  },
+  {
+   "name": "memset",
+   "header": "pal_string.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.24.6.1p2",
+     "quote": "The memset function copies the value of c (converted to an unsigned char) into each of the first n characters of the object pointed to by s.",
+     "annotations": [
+      "_requires(n <= s._length)",
+      "_ensures(s._length == _old(s._length))",
+      "_ensures(_forall(size_t k, k < n ==> ((unsigned char *)s)[k] == (unsigned char)c))",
+      "_ensures(_forall(size_t k, n <= k && k < s._length ==> ((unsigned char *)s)[k] == _old(((unsigned char *)s)[k])))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:nul_pad",
+      "test/palow_libc/string.c:clear_table"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.24.6.1p3",
+     "quote": "The memset function returns the value of s.",
+     "annotations": [
+      "_ensures(return == s)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:mem_returns"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "strchr",
+   "header": "pal_string.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.1.1p1",
+     "quote": "A string is a contiguous sequence of characters terminated by and including the first null character.",
+     "annotations": [
+      "_requires(_exists(size_t i, i < s._length && s[i] == 0))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:key_len",
+      "test/palow_libc/string.c:str_end"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.24.5.2p2",
+     "quote": "The strchr function locates the first occurrence of c (converted to a char) in the string pointed to by s. The terminating null character is considered to be part of the string.",
+     "annotations": [
+      "_ensures(return != 0 ==> _exists(size_t i, i < s._length && return == (char *)(s + i) && (unsigned char)s[i] == (unsigned char)c && _forall(size_t k, k < i ==> s[k] != 0 && (unsigned char)s[k] != (unsigned char)c)))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:key_len",
+      "test/palow_libc/string.c:str_end"
+     ],
+     "note": "Compared as unsigned char: equal as char iff equal as unsigned char."
+    },
+    {
+     "source": "C11",
+     "ref": "7.24.5.2p3",
+     "quote": "The strchr function returns a pointer to the located character, or a null pointer if the character does not occur in the string.",
+     "annotations": [
+      "_ensures(return == 0 ==> (unsigned char)c != 0 && _exists(size_t i, i < s._length && s[i] == 0 && _forall(size_t k, k < i ==> s[k] != 0 && (unsigned char)s[k] != (unsigned char)c)))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:key_len"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "strcmp",
+   "header": "pal_string.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.1.1p1",
+     "quote": "A string is a contiguous sequence of characters terminated by and including the first null character.",
+     "annotations": [
+      "_requires(_exists(size_t i, i < s1._length && s1[i] == 0))",
+      "_requires(_exists(size_t i, i < s2._length && s2[i] == 0))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:str_eq",
+      "test/palow_libc/string.c:str_less"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.24.4.2p3",
+     "quote": "The strcmp function returns an integer greater than, equal to, or less than zero, accordingly as the string pointed to by s1 is greater than, equal to, or less than the string pointed to by s2.",
+     "annotations": [
+      "_ensures((return == 0) == _exists(size_t i, i < s1._length && i < s2._length && s1[i] == 0 && s2[i] == 0 && _forall(size_t k, k < i ==> s1[k] == s2[k])))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:str_eq"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.24.4p1",
+     "quote": "The sign of a nonzero value returned by the comparison functions memcmp, strcmp, and strncmp is determined by the sign of the difference between the values of the first pair of characters (both interpreted as unsigned char) that differ in the objects being compared.",
+     "annotations": [
+      "_ensures(return != 0 ==> _exists(size_t i, i < s1._length && i < s2._length && _forall(size_t k, k < i ==> s1[k] == s2[k] && s1[k] != 0) && s1[i] != s2[i] && ((unsigned char)s1[i] < (unsigned char)s2[i] ==> return < 0) && ((unsigned char)s1[i] > (unsigned char)s2[i] ==> return > 0)))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:str_less"
+     ],
+     "note": "str_less: a negative result implies a first differing pair with the smaller unsigned char in s1."
+    }
+   ]
+  },
+  {
+   "name": "strlen",
+   "header": "pal_string.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.1.1p1",
+     "quote": "A string is a contiguous sequence of characters terminated by and including the first null character.",
+     "annotations": [
+      "_requires(_exists(size_t i, i < s._length && s[i] == 0))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:last_or_nul",
+      "test/palow_libc/string.c:strlen_ab"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.24.6.3p3",
+     "quote": "The strlen function returns the number of characters that precede the terminating null character.",
+     "annotations": [
+      "_ensures(return < s._length && s[return] == 0)",
+      "_ensures(_forall(size_t k, k < return ==> s[k] != 0))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:last_or_nul",
+      "test/palow_libc/string.c:strlen_ab"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "strncmp",
+   "header": "pal_string.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.24.4.4p2",
+     "quote": "The strncmp function compares not more than n characters (characters that follow a null character are not compared) from the array pointed to by s1 to the array pointed to by s2.",
+     "annotations": [
+      "_requires(n <= s1._length || _exists(size_t i, i < s1._length && s1[i] == 0))",
+      "_requires(n <= s2._length || _exists(size_t i, i < s2._length && s2[i] == 0))",
+      "_ensures((return == 0) == _exists(size_t i, i <= n && i <= s1._length && i <= s2._length && _forall(size_t k, k < i ==> s1[k] == s2[k] && s1[k] != 0) && (i == n || (i < s1._length && i < s2._length && s1[i] == 0 && s2[i] == 0))))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:key_is",
+      "test/palow_libc/string.c:prefix_same"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.24.4p1",
+     "quote": "The sign of a nonzero value returned by the comparison functions memcmp, strcmp, and strncmp is determined by the sign of the difference between the values of the first pair of characters (both interpreted as unsigned char) that differ in the objects being compared.",
+     "annotations": [
+      "_ensures(return != 0 ==> _exists(size_t i, i < n && i < s1._length && i < s2._length && _forall(size_t k, k < i ==> s1[k] == s2[k] && s1[k] != 0) && s1[i] != s2[i] && ((unsigned char)s1[i] < (unsigned char)s2[i] ==> return < 0) && ((unsigned char)s1[i] > (unsigned char)s2[i] ==> return > 0)))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:prefix_same"
+     ],
+     "note": "prefix_same witnesses a differing pair below n for a nonzero result; a test pinning the sign (strncmp(\"ab\", \"ac\", 2) < 0) did not verify: the SMT solver does not instantiate the nested quantifier."
+    }
+   ]
+  },
+  {
+   "name": "strnlen",
+   "header": "pal_string.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "POSIX.1-2017",
+     "ref": "strnlen DESCRIPTION",
+     "quote": "The strnlen () function shall compute the smaller of the number of bytes in the array to which s points, not including any terminating NUL character, or the value of the maxlen argument. The strnlen () function shall never examine more than maxlen bytes of the array pointed to by s .",
+     "annotations": [
+      "_requires(n <= s._length || _exists(size_t i, i < s._length && s[i] == 0))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:field_len",
+      "test/palow_libc/string.c:str_len_upto"
+     ]
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "strnlen RETURN VALUE",
+     "quote": "The strnlen () function shall return the number of bytes preceding the first null byte in the array to which s points, if s contains a null byte within the first maxlen bytes; otherwise, it shall return maxlen .",
+     "annotations": [
+      "_ensures(return <= n && return <= s._length)",
+      "_ensures(_forall(size_t k, k < return ==> s[k] != 0))",
+      "_ensures(return < n ==> return < s._length && s[return] == 0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:field_len",
+      "test/palow_libc/string.c:str_len_upto"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "strrchr",
+   "header": "pal_string.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.1.1p1",
+     "quote": "A string is a contiguous sequence of characters terminated by and including the first null character.",
+     "annotations": [
+      "_requires(_exists(size_t i, i < s._length && s[i] == 0))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:base_off"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.24.5.5p2",
+     "quote": "The strrchr function locates the last occurrence of c (converted to a char) in the string pointed to by s. The terminating null character is considered to be part of the string.",
+     "annotations": [
+      "_ensures(return != 0 ==> _exists(size_t l, l < s._length && s[l] == 0 && _forall(size_t k, k < l ==> s[k] != 0) && _exists(size_t i, i <= l && return == (char *)(s + i) && (unsigned char)s[i] == (unsigned char)c && _forall(size_t k, i < k && k <= l ==> (unsigned char)s[k] != (unsigned char)c))))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:base_off"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.24.5.5p3",
+     "quote": "The strrchr function returns a pointer to the character, or a null pointer if c does not occur in the string.",
+     "annotations": [
+      "_ensures(return == 0 ==> (unsigned char)c != 0 && _exists(size_t l, l < s._length && s[l] == 0 && _forall(size_t k, k < l ==> s[k] != 0 && (unsigned char)s[k] != (unsigned char)c)))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/string.c:base_off"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "clock_gettime",
+   "header": "pal_time.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc/process.c:nsec_part"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "clock_gettime RETURN VALUE",
+     "quote": "A return value of 0 shall indicate that the call succeeded. A return value of -1 shall indicate that an error occurred, and errno shall be set to indicate the error.",
+     "annotations": [
+      "_ensures(return == 0 || return == -1)",
+      "_ensures(return == -1 ==> errno != 0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/process.c:nsec_part"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.27.1p4",
+     "quote": "long tv_nsec; // nanoseconds -- [0, 999999999]",
+     "annotations": [
+      "_ensures(return == 0 ==> tp->tv_nsec >= 0 && tp->tv_nsec < 1000000000)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/process.c:nsec_part"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "gettimeofday",
+   "header": "pal_time.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "POSIX.1-2017",
+     "ref": "gettimeofday DESCRIPTION",
+     "quote": "If tzp is not a null pointer, the behavior is unspecified.",
+     "annotations": [
+      "_requires(tz == NULL)"
+     ],
+     "basis": "caller-restriction",
+     "witnesses": [
+      "test/palow_libc/process.c:sample_time"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc/process.c:sample_time"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "gettimeofday RETURN VALUE",
+     "quote": "The gettimeofday () function shall return 0 and no value shall be reserved to indicate an error.",
+     "annotations": [
+      "_ensures(return == 0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/process.c:sample_time"
+     ],
+     "note": "POSIX.1-2017 marks gettimeofday obsolescent; POSIX.1-2024 removes it."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "gettimeofday DESCRIPTION",
+     "quote": "store it in the timeval structure pointed to by tp",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "The stored time is unconstrained (POSIX gives no tv_usec range)."
+    }
+   ]
+  },
+  {
+   "name": "time",
+   "header": "pal_time.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc/process.c:time_into",
+      "test/palow_libc/process.c:now"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "C11",
+     "ref": "7.27.2.4p3",
+     "quote": "If timer is not a null pointer, the return value is also assigned to the object it points to.",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "The value is unconstrained, and the store to *timer is not related to the result."
+    }
+   ]
+  },
+  {
+   "name": "chdir",
+   "header": "pal_unistd.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "POSIX.1-2017",
+     "ref": "chdir DESCRIPTION",
+     "quote": "The chdir () function shall cause the directory named by the pathname pointed to by the path argument to become the current working directory",
+     "annotations": [
+      "_requires(_exists(size_t i, i < path._length && path[i] == 0))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/fdio.c:to_root"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc/fdio.c:to_root"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "chdir RETURN VALUE",
+     "quote": "Upon successful completion, 0 shall be returned. Otherwise, -1 shall be returned, the current working directory shall remain unchanged, and errno shall be set to indicate the error.",
+     "annotations": [
+      "_ensures(return == 0 || return == -1)",
+      "_ensures(return == -1 ==> errno != 0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/fdio.c:to_root"
+     ],
+     "note": "The working directory itself is not modeled."
+    }
+   ]
+  },
+  {
+   "name": "close",
+   "header": "pal_unistd.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc/fdio.c:close_status"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "close RETURN VALUE",
+     "quote": "Upon successful completion, 0 shall be returned; otherwise, -1 shall be returned and errno set to indicate the error.",
+     "annotations": [
+      "_ensures(return == 0 || return == -1)",
+      "_ensures(return == -1 ==> errno != 0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/fdio.c:close_status",
+      "test/palow_libc/fdio.c:touch"
+     ]
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "close DESCRIPTION",
+     "quote": "The close () function shall deallocate the file descriptor indicated by fildes .",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "File descriptors are plain ints; use after close is not ruled out."
+    }
+   ]
+  },
+  {
+   "name": "fstat",
+   "header": "pal_unistd.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc/fdio.c:file_size"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "fstat RETURN VALUE",
+     "quote": "Upon successful completion, 0 shall be returned. Otherwise, -1 shall be returned and errno set to indicate the error.",
+     "annotations": [
+      "_ensures(return == 0 || return == -1)",
+      "_ensures(return == -1 ==> errno != 0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/fdio.c:file_size"
+     ]
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "XBD <sys/stat.h>",
+     "quote": "off_t st_size For regular files, the file size in bytes.",
+     "annotations": [
+      "_ensures(return == 0 && S_ISREG(buf->st_mode) ==> buf->st_size >= 0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/fdio.c:file_size"
+     ],
+     "note": "st_size is unspecified for other file types, so only regular files get the bound."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "fstat DESCRIPTION",
+     "quote": "The fstat () function shall obtain information about an open file associated with the file descriptor fildes , and shall write it to the area pointed to by buf .",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "Other stat fields are unconstrained."
+    }
+   ]
+  },
+  {
+   "name": "open",
+   "header": "pal_unistd.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "POSIX.1-2017",
+     "ref": "open DESCRIPTION",
+     "quote": "The path argument points to a pathname naming the file.",
+     "annotations": [
+      "_requires(_exists(size_t i, i < path._length && path[i] == 0))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/fdio.c:touch",
+      "test/palow_libc/fdio.c:devnull"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc/fdio.c:touch",
+      "test/palow_libc/fdio.c:devnull"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "open RETURN VALUE",
+     "quote": "Upon successful completion, these functions shall open the file and return a non-negative integer representing the file descriptor. Otherwise, these functions shall return -1 and set errno to indicate the error.",
+     "annotations": [
+      "_ensures(return >= -1)",
+      "_ensures(return == -1 ==> errno != 0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/fdio.c:touch",
+      "test/palow_libc/fdio.c:devnull"
+     ]
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "open RETURN VALUE",
+     "quote": "If -1 is returned, no files shall be created or modified.",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "The file system is not modeled."
+    }
+   ]
+  },
+  {
+   "name": "read",
+   "header": "pal_unistd.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "POSIX.1-2017",
+     "ref": "read DESCRIPTION",
+     "quote": "The read () function shall attempt to read nbyte bytes from the file associated with the open file descriptor, fildes , into the buffer pointed to by buf .",
+     "annotations": [
+      "_requires(nbyte <= buf._length && nbyte <= SSIZE_MAX)",
+      "_ensures(buf._length == _old(buf._length))",
+      "_ensures(_forall(size_t k, nbyte <= k && k < buf._length ==> ((unsigned char *)buf)[k] == _old(((unsigned char *)buf)[k])))"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/fdio.c:read_last"
+     ]
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "read DESCRIPTION",
+     "quote": "If the value of nbyte is greater than {SSIZE_MAX}, the result is implementation-defined.",
+     "annotations": [],
+     "basis": "caller-restriction",
+     "witnesses": [
+      "test/palow_libc/fdio.c:read_last"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc/fdio.c:read_last"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "read RETURN VALUE",
+     "quote": "Upon successful completion, these functions shall return a non-negative integer indicating the number of bytes actually read. Otherwise, the functions shall return -1 and set errno to indicate the error.",
+     "annotations": [
+      "_ensures(return == -1 || (return >= 0 && return <= nbyte))",
+      "_ensures(return == -1 ==> errno != 0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/fdio.c:read_last"
+     ]
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "read DESCRIPTION",
+     "quote": "into the buffer pointed to by buf",
+     "annotations": [],
+     "basis": "not-modeled",
+     "witnesses": [],
+     "note": "The bytes read are unconstrained."
+    }
+   ]
+  },
+  {
+   "name": "write",
+   "header": "pal_unistd.h",
+   "variant": "default",
+   "clauses": [
+    {
+     "source": "POSIX.1-2017",
+     "ref": "write DESCRIPTION",
+     "quote": "The write () function shall attempt to write nbyte bytes from the buffer pointed to by buf to the file associated with the open file descriptor, fildes .",
+     "annotations": [
+      "_requires(nbyte <= buf._length && nbyte <= SSIZE_MAX)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/fdio.c:write_all",
+      "test/palow_libc/fdio.c:write_clear_errno"
+     ]
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "write DESCRIPTION",
+     "quote": "If the value of nbyte is greater than {SSIZE_MAX}, the result is implementation-defined.",
+     "annotations": [],
+     "basis": "caller-restriction",
+     "witnesses": [
+      "test/palow_libc/fdio.c:write_all"
+     ]
+    },
+    {
+     "source": "C11",
+     "ref": "7.5p3",
+     "quote": "The value of errno may be set to nonzero by a library function call whether or not there is an error, provided the use of errno is not documented in the description of the function in this International Standard.",
+     "annotations": [
+      "_requires(_live(errno))",
+      "_ensures(_live(errno))"
+     ],
+     "basis": "footprint",
+     "witnesses": [
+      "test/palow_libc/fdio.c:write_clear_errno",
+      "test/palow_libc_errno_bad/errno_bad.c:write_keeps_errno"
+     ],
+     "note": "errno is owned and may change across the call; nothing is promised about its value here."
+    },
+    {
+     "source": "POSIX.1-2017",
+     "ref": "write RETURN VALUE",
+     "quote": "Upon successful completion, these functions shall return the number of bytes actually written to the file associated with fildes . This number shall never be greater than nbyte . Otherwise, -1 shall be returned and errno set to indicate the error.",
+     "annotations": [
+      "_ensures(return == -1 || (return >= 0 && return <= nbyte))",
+      "_ensures(return == -1 ==> errno != 0)"
+     ],
+     "basis": "standard",
+     "witnesses": [
+      "test/palow_libc/fdio.c:write_all"
+     ]
+    }
+   ]
+  }
+ ]
+}

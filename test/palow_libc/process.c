@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <signal.h>
 #include <stdlib.h>
 #include <sys/time.h>
@@ -27,14 +28,23 @@ int signal_self(int sig)
   return raise(sig);
 }
 
-/* Elapsed microseconds between two samples, with the usec field in range
-   (no carry overflow in the subtraction). */
-long usec_part(void)
-  _ensures(return >= 0 && return < 1000000)
+/* raise: a nonzero result comes with errno set (POSIX). */
+int raise_status(int sig)
+  _requires(_live(errno))
+  _ensures(_live(errno))
+  _ensures(return == 0 || return == errno && errno != 0)
+{
+  if (raise(sig) == 0)
+    return 0;
+  return errno;
+}
+
+/* gettimeofday always succeeds; the stored fields are not constrained. */
+int sample_time(void)
+  _ensures(return == 0)
 {
   struct timeval tv;
-  gettimeofday(&tv, NULL);
-  return tv.tv_usec;
+  return gettimeofday(&tv, NULL);
 }
 
 /* Monotonic nanoseconds within the second, or -1 on failure. */
